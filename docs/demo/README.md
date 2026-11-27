@@ -67,6 +67,20 @@ Par défaut, la correction des questions ouvertes utilise un correcteur **simul�
 
 **Si le modèle est indisponible** (réseau, quota, clé refusée), aucune proposition n'est créée : la réponse apparaît dans « À noter à la main ». La démonstration continue sans le modèle.
 
+## Une classe réaliste (10 étudiants, 7 matières)
+
+Pour répéter avec des données qui ressemblent à une vraie promotion, et tout vérifier d'un coup :
+
+```bash
+node docs/demo/classe-demo.mjs      # backend lancé ; environ 9 minutes
+```
+
+Il crée une promotion de **10 étudiants** (niveaux variés), **3 enseignants** et **7 évaluations** (Algorithmique, Réseaux, Bases de données, Mathématiques, Anglais, Génie logiciel, Systèmes d'exploitation) à tous les stades : terminées avec résultats publiés, publication **programmée** déclenchée par le planificateur, en cours, à venir, brouillon. Les étudiants composent (un absent, un tiers-temps, une copie non rendue clôturée automatiquement, des changements d'onglet, une tentative de manipulation de l'IA) ; les enseignants corrigent (propositions IA validées, ajustées, rejetées) et publient. Il termine par **66 vérifications** : notes recalculées à partir des réponses données (points négatifs compris), statistiques recoupées avec les lignes, exports CSV, détail et PDF, comparaison, ce que voit chaque étudiant, supervision, administration, accès refusés.
+
+Les comptes créés (mot de passe `DemoClasse2026`) sont affichés à la fin. **Le script ne supprime rien** : relancé, il crée une autre classe. Pour repartir d'une base propre, réinitialiser la base avant la démonstration.
+
+Ce que ce script ne couvre pas : l'interface dans un navigateur, les questions de code (Judge0), l'expiration du minuteur d'un quiz, l'effet du tiers-temps sur la durée réelle de l'épreuve.
+
 ## À dire franchement si on pose la question
 
 - La **correction IA** des questions ouvertes utilise par défaut un correcteur de démonstration. Un vrai modèle (Groq) peut être branché (section ci-dessus), mais il envoie le texte des réponses au fournisseur : réponses fictives en démonstration, décision de confidentialité à prendre avec l'établissement pour de vraies copies. L'enseignant valide ou note à la main chaque réponse.
