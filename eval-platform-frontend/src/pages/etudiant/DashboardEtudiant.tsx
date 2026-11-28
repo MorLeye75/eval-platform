@@ -117,7 +117,7 @@ export default function DashboardEtudiant() {
       {/* En-tête */}
       <div>
         <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight">
-          Bonjour{user?.prenom ? `, ${user.prenom}` : ""} <span className="text-2xl">👋</span>
+          Bonjour{user?.prenom ? `, ${user.prenom}` : ""}
         </h1>
         <p className="mt-1 text-muted-foreground">Voici un aperçu rapide de vos évaluations et de vos résultats.</p>
       </div>

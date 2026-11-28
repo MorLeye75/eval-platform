@@ -64,7 +64,7 @@ export default function DashboardEnseignant() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight">
-            Bonjour, {user?.prenom} <span className="text-2xl">👋</span>
+            Bonjour, {user?.prenom}
           </h1>
           <p className="mt-1 text-muted-foreground">
             Voici un aperçu de vos évaluations et des actions en attente.
