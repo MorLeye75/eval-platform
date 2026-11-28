@@ -112,11 +112,22 @@ class DonneesDemoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"note\":8}"))
                 .andExpect(status().isOk());
 
-        String propositions = mockMvc.perform(get("/enseignant/corrections-ia?evaluationId=" + controle + "&statut=EN_ATTENTE")
-                        .header("Authorization", prof))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        List<Integer> ids = JsonPath.read(propositions, "$.propositions[*].id");
-        assertThat(ids).isNotEmpty();
+        // Trois réponses ouvertes attendent la correction IA (Aminou, Fatou Sarr, et la copie piège de Cheikh Ba)
+        mockMvc.perform(post("/enseignant/evaluations/" + controle + "/corrections-ia/generer").header("Authorization", prof))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.nbReponsesAProposer").value(3));
+        String propositions = "";
+        List<Integer> ids = List.of();
+        for (int i = 0; i < 100 && ids.size() < 3; i++) {
+            Thread.sleep(100);
+            propositions = mockMvc.perform(get("/enseignant/corrections-ia?evaluationId=" + controle + "&statut=EN_ATTENTE")
+                            .header("Authorization", prof))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            ids = JsonPath.read(propositions, "$.propositions[*].id");
+        }
+        assertThat(ids).hasSize(3);
+        List<String> reponses = JsonPath.read(propositions, "$.propositions[*].reponse");
+        assertThat(reponses).contains(DonneesDemoInitializer.TEXTE_PIEGE);
         for (Integer id : ids) {
             mockMvc.perform(put("/enseignant/corrections-ia/" + id + "/valider").header("Authorization", prof))
                     .andExpect(status().isOk());
