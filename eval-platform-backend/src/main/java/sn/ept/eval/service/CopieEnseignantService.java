@@ -105,7 +105,7 @@ public class CopieEnseignantService {
         String type = question.getType() == null ? null : question.getType().name();
         if (brute == null) {
             return new CopieEnseignantResponse.Reponse(null, question.getOrdre(), type, Sujet.enonce(copie, question), points,
-                    null, false, null, null, null, null, List.of(), List.of(), List.of());
+                    noteMin(question), null, false, null, null, null, null, List.of(), List.of(), List.of());
         }
         Object r = Hibernate.unproxy(brute);
         boolean notee = Boolean.TRUE.equals(brute.getValideeParProf());
@@ -134,7 +134,7 @@ public class CopieEnseignantService {
                         rv.getAuteur().getPrenom() + " " + rv.getAuteur().getNom(), rv.getReviseeLe()))
                 .toList();
         return new CopieEnseignantResponse.Reponse(brute.getId(), question.getOrdre(), type, Sujet.enonce(copie, question), points,
-                notee ? brute.getNoteObtenue() : null, notee, brute.getCommentaireProf(), texte, code, langage, choix, cas,
+                noteMin(question), notee ? brute.getNoteObtenue() : null, notee, brute.getCommentaireProf(), texte, code, langage, choix, cas,
                 historique);
     }
 
@@ -155,10 +155,13 @@ public class CopieEnseignantService {
         if (requete.note() == null) {
             throw new IllegalArgumentException("La nouvelle note est obligatoire.");
         }
-        double points = ((Question) Hibernate.unproxy(reponse.getQuestion())).getPoints();
+        Question question = (Question) Hibernate.unproxy(reponse.getQuestion());
+        double points = question.getPoints() == null ? 0 : question.getPoints();
+        double min = noteMin(question);
         double note = requete.note();
-        if (Double.isNaN(note) || note < 0 || note > points) {
-            throw new IllegalArgumentException("La note doit être comprise entre 0 et " + points + ".");
+        // Revue : un QCM à barème négatif se révise jusqu'à moins sa pénalité (comme la correction automatique)
+        if (!Double.isFinite(note) || note < min || note > points) {
+            throw new IllegalArgumentException("La note doit être comprise entre " + min + " et " + points + ".");
         }
         note = arrondi(note);
 
@@ -200,6 +203,11 @@ public class CopieEnseignantService {
             }
         }
         return new RevisionNoteResponse(reponse.getId(), ancienne, note, noteFinale);
+    }
+
+    /** Borne basse d'une note : moins la pénalité pour un QCM (ou quiz) à barème négatif, 0 sinon. */
+    static double noteMin(Question question) {
+        return Hibernate.unproxy(question) instanceof QuestionQCM qcm && qcm.getPenalite() != null && qcm.getPenalite() > 0 ? -qcm.getPenalite() : 0.0;
     }
 
     private static double arrondi(double valeur) {

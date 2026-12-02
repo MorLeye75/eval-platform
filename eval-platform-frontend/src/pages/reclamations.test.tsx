@@ -98,6 +98,14 @@ describe("V2.1 — réclamation de l'étudiant, sur une question précise", () =
     expect(screen.getAllByRole("button", { name: /Réclamer sur cette question/ })).toHaveLength(1)
   })
 
+  it("revue : réclamations impossibles à charger : message et « Réessayer », jamais d'échec silencieux", async () => {
+    vi.mocked(mesReclamations).mockRejectedValueOnce(erreurHttp(500, "Erreur serveur")).mockResolvedValue([])
+    rendre(<ResultatsDetail />, "/etudiant/resultats/80", "/etudiant/resultats/:id")
+    expect(await screen.findByText(/Vos réclamations n'ont pas pu être chargées/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }))
+    expect((await screen.findAllByRole("button", { name: /Réclamer sur cette question/ })).length).toBe(2)
+  })
+
   it("refus du serveur (délai dépassé) : son message est affiché", async () => {
     vi.mocked(deposerReclamation).mockRejectedValue(erreurHttp(409, "Le délai de réclamation (7 jours après la publication des résultats) est dépassé."))
     rendre(<ResultatsDetail />, "/etudiant/resultats/80", "/etudiant/resultats/:id")
@@ -135,6 +143,24 @@ describe("V2.1 — réclamations reçues par l'enseignant", () => {
     fireEvent.change(within(carte).getByLabelText("Réponse à l'étudiant"), { target: { value: "Vous avez raison." } })
     fireEvent.click(within(carte).getByRole("button", { name: "Accepter et revoir la note" }))
     await waitFor(() => expect(accepterReclamation).toHaveBeenCalledWith(4, 3.5, "Vous avez raison."))
+  })
+
+  it("revue : après une décision, la copie, les notes et les statistiques de l'évaluation sont relues", async () => {
+    const invalider = vi.spyOn(QueryClient.prototype, "invalidateQueries")
+    vi.mocked(accepterReclamation).mockResolvedValue(reclamation({ statut: "ACCEPTEE", noteApres: 3 }))
+    rendre(<ReclamationsEnseignant />, "/enseignant/reclamations", "/enseignant/reclamations")
+    const carte = await screen.findByRole("article", { name: /Awa Ndiaye/ })
+    fireEvent.change(within(carte).getByLabelText("Nouvelle note"), { target: { value: "3" } })
+    fireEvent.click(within(carte).getByRole("button", { name: "Accepter et revoir la note" }))
+    await waitFor(() => expect(accepterReclamation).toHaveBeenCalled())
+    await waitFor(() => {
+      const cles = invalider.mock.calls.map(([filtre]) => JSON.stringify((filtre as { queryKey: unknown }).queryKey))
+      expect(cles).toEqual(expect.arrayContaining([
+        JSON.stringify(["enseignant-copie", 80]), JSON.stringify(["enseignant-resultats", "8"]),
+        JSON.stringify(["enseignant-statistiques", "8"]), JSON.stringify(["enseignant-reclamations"]),
+      ]))
+    })
+    invalider.mockRestore()
   })
 
   it("rejeter exige une réponse ; les réclamations traitées sont dans leur onglet", async () => {

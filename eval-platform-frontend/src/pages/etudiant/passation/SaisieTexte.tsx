@@ -12,6 +12,8 @@ export default function SaisieTexte({ texte, onChange }: SaisieTexteProps) {
   return (
     <>
       <Textarea
+        // Revue : nommée pour les lecteurs d'écran (le texte d'aide disparaît dès la première lettre)
+        aria-label="Votre réponse"
         value={texte}
         maxLength={TAILLE_MAX_TEXTE}
         onChange={(e) => onChange(e.target.value.slice(0, TAILLE_MAX_TEXTE))}

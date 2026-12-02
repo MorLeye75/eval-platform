@@ -39,7 +39,11 @@ docker compose exec ollama ollama pull gpt-oss:20b
 ```
 
 Fermer le port au pare-feu pour tout sauf le serveur de la plateforme, comme pour Judge0
-(`deploy/judge0/pare-feu.sh`, en remplaçant le port 2358 par 8000 pour vLLM ou 11434 pour Ollama).
+(`deploy/judge0/pare-feu.sh`, en remplaçant le port 2358 par 8000 pour vLLM ou 11434 pour Ollama). C'est
+**indispensable avec Ollama**, qui n'a pas de clé : toute machine qui atteint son port peut s'en servir.
+
+La clé de vLLM lui est passée par la variable d'environnement `VLLM_API_KEY` (remplie depuis `IA_CLE`), jamais en
+argument de commande : un argument se lit dans la liste des processus de la machine.
 
 ## Brancher le backend
 

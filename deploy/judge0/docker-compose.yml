@@ -44,9 +44,11 @@ services:
 
   redis:
     image: redis:7.2.4
+    # Mot de passe passé par l'entrée standard (configuration lue avec « redis-server - ») : en argument, il se
+    # lisait dans la liste des processus de l'hôte
     command: [
       "bash", "-c",
-      'docker-entrypoint.sh --appendonly no --requirepass "$$REDIS_PASSWORD"'
+      'printf "appendonly no\nrequirepass %s\n" "$$REDIS_PASSWORD" | exec docker-entrypoint.sh redis-server -'
     ]
     env_file: judge0.conf
     <<: *journal

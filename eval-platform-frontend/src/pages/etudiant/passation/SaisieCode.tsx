@@ -28,7 +28,7 @@ export default function SaisieCode({ question, code, langage, onChange }: Saisie
         <span className="text-xs font-semibold text-muted-foreground">Langage</span>
         {/* items : le libellé (« Python ») s'affiche même avant la première ouverture de la liste, pas l'identifiant */}
         <Select items={LANGAGES_LABELS} value={langage} onValueChange={(l) => l && onChange({ langage: l })}>
-          <SelectTrigger className="w-44 rounded-xl">
+          <SelectTrigger className="w-44 rounded-xl" aria-label="Langage du programme">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

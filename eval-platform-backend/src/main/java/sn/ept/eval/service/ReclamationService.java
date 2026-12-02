@@ -76,7 +76,8 @@ public class ReclamationService {
         }
         int delai = reglages.valeur(ParametreModifiable.RECLAMATION_DELAI_JOURS);
         LocalDateTime publication = evaluation.getResultatsPubliesLe();
-        if (publication != null && tempsEpreuveService.maintenant().isAfter(publication.plusDays(delai))) {
+        // Revue : date de publication inconnue = délai inconnu ; on refuse plutôt que de laisser réclamer sans fin
+        if (publication == null || tempsEpreuveService.maintenant().isAfter(publication.plusDays(delai))) {
             throw new ReclamationImpossibleException("Le délai de réclamation (" + delai
                     + " jours après la publication des résultats) est dépassé.");
         }
@@ -147,7 +148,8 @@ public class ReclamationService {
     }
 
     private Reclamation aTraiter(Long id, Enseignant enseignant) {
-        Reclamation reclamation = reclamationRepository.findById(id)
+        // Revue : verrouillée, puis relue ; la seconde de deux décisions simultanées voit la première et reçoit 409
+        Reclamation reclamation = reclamationRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new RessourceNonTrouveeException("Réclamation introuvable (ID: " + id + ")"));
         evaluationService.verifierProprietaire(reclamation.getReponse().getSoumission().getEvaluation(), enseignant);
         if (reclamation.getStatut() != StatutReclamation.EN_ATTENTE) {

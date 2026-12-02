@@ -84,6 +84,11 @@ par Docker : le script y autorise la seule adresse de la plateforme et rejette l
 créer de doublon.
 
 Le jeton (`AUTHN_TOKEN`) protège Judge0 même si une règle de pare-feu manquait : sans lui, toute requête est refusée.
+
+Aucun secret n'apparaît dans la liste des processus (`ps`) : `verifier.sh` passe le jeton à curl par un fichier privé
+(`-H @fichier`), Redis lit son mot de passe sur l'entrée standard (`redis-server -`). Le service de vérification
+tourne sans root (`DynamicUser`, système en lecture seule). En IPv6, `pare-feu.sh` ferme aussi le port 2358 à tous :
+la plateforme joint Judge0 en IPv4.
 HTTP en clair reste acceptable sur ce lien interne point à point ; pour le chiffrer, placer un nginx en TLS devant
 Judge0 et passer `JUDGE0_URL` en https.
 

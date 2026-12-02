@@ -46,6 +46,20 @@ describe("V2 — surveillance pendant l'épreuve", () => {
     expect(onCollageExterne).not.toHaveBeenCalled()
   })
 
+  it("revue : copie dans une zone de texte (Firefox, Safari : pas de sélection de page) puis collage : rien n'est signalé", () => {
+    const onCollageExterne = vi.fn()
+    renderHook(() => useSurveillance({ actif: true, pleinEcranExige: false, seuilCollage: 30, onCollageExterne }))
+    const champ = document.createElement("textarea")
+    champ.value = "Début. Le protocole TCP numérote les segments et retransmet les pertes. Fin."
+    document.body.appendChild(champ)
+    champ.setSelectionRange(7, 70)
+    const copie = new Event("copy", { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown }
+    copie.clipboardData = { getData: () => "" }   // presse-papiers encore vide pendant l'événement
+    champ.dispatchEvent(copie)
+    evenement("paste", champ.value.substring(7, 70), champ)
+    expect(onCollageExterne).not.toHaveBeenCalled()
+  })
+
   it("inactive (copie remise) : aucun signalement", () => {
     const onCollageExterne = vi.fn()
     renderHook(() => useSurveillance({ actif: false, pleinEcranExige: true, seuilCollage: 30, onCollageExterne }))

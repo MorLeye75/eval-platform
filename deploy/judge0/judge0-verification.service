@@ -7,3 +7,10 @@ Requires=docker.service
 Type=oneshot
 EnvironmentFile=/etc/eval-platform/judge0-verification.env
 ExecStart=/opt/eval-platform/deploy/judge0/verifier.sh ${JUDGE0_URL}
+# Pas besoin de root pour interroger Judge0 : utilisateur éphémère, système et dossiers personnels en lecture seule.
+# Le fichier d'environnement (lisible par root seulement) est lu par systemd avant le changement d'utilisateur.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

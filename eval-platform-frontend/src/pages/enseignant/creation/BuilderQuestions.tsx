@@ -198,7 +198,7 @@ export default function BuilderQuestions() {
       <Card className="rounded-2xl border-border/60 shadow-sm">
         <CardContent className="flex flex-wrap items-center gap-3 p-4">
           <Select value={typeAjout} onValueChange={(v) => setTypeAjout(v as TypeQuestion)}>
-            <SelectTrigger className="w-52 rounded-xl">
+            <SelectTrigger className="w-52 rounded-xl" aria-label="Type de la question à ajouter">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

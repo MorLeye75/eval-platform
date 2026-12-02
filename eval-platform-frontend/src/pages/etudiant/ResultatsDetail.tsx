@@ -317,6 +317,16 @@ function Publies({ r }: { r: ResultatsCopie }) {
 
       <div className="flex flex-col gap-4">
         <h2 className="text-lg font-bold">Détail des réponses</h2>
+        {reclamations.isError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+            <span className="min-w-0 flex-1">
+              Vos réclamations n'ont pas pu être chargées : impossible pour l'instant de réclamer ou de voir leurs réponses.
+            </span>
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => void reclamations.refetch()}>
+              Réessayer
+            </Button>
+          </div>
+        )}
         {r.questions.map((q, index) => (
           <QuestionResultat key={q.questionId} q={q} index={index} corrigeVisible={r.corrigeVisible} reclamations={contexte} />
         ))}

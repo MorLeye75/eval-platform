@@ -30,6 +30,8 @@ export interface ReponseCopieApi {
   type: "QCM" | "CODE" | "OUVERTE" | "QUIZ_CHRONOMETREE" | null
   enonce: string
   pointsMax: number
+  /** Revue : borne basse d'une note (moins la pénalité pour un QCM à barème négatif, 0 sinon). */
+  noteMin?: number
   /** null (jamais 0) tant que la réponse n'est pas notée. */
   note: number | null
   notee: boolean

@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
+import sn.ept.eval.dto.reclamation.DecisionReclamationRequest;
 import sn.ept.eval.model.*;
 import sn.ept.eval.model.enums.StatutEvaluation;
 import sn.ept.eval.model.enums.StatutSoumission;
@@ -49,6 +50,7 @@ class ReclamationIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private ReclamationService reclamationService;
 
     record Cas(Long evaluationId, Long copieId, Long question1, Long question2, String etudiant) {}
 
@@ -162,6 +164,50 @@ class ReclamationIntegrationTest {
         jdbcTemplate.update("update evaluations set resultats_publies = false, resultats_publies_le = null where id = ?", cas.evaluationId());
         mockMvc.perform(post("/etudiant/reclamations").header("Authorization", etudiant).contentType(MediaType.APPLICATION_JSON)
                         .content(corps(cas.copieId(), cas.question1(), motif)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("Revue : deux « Accepter » simultanés sur la même réclamation : un seul passe, l'autre reçoit « déjà traitée » (jamais une erreur trompeuse)")
+    void decisionsSimultanees() throws Exception {
+        Cas cas = copiePubliee();
+        String etudiant = bearer(cas.etudiant(), "motDePasse");
+        int id = JsonPath.read(mockMvc.perform(post("/etudiant/reclamations").header("Authorization", etudiant)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corps(cas.copieId(), cas.question1(), "Les trois étapes de la connexion y sont.")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+
+        java.util.concurrent.ExecutorService fils = java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch depart = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<String>> resultats = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            resultats.add(fils.submit(() -> {
+                depart.await();
+                try {
+                    reclamationService.accepter((long) id, new DecisionReclamationRequest(3.5, "D'accord."), "prof@ept.sn");
+                    return "OK";
+                } catch (RuntimeException e) {
+                    return e.getClass().getSimpleName();
+                }
+            }));
+        }
+        depart.countDown();
+        List<String> issues = new java.util.ArrayList<>();
+        for (var r : resultats) issues.add(r.get(30, java.util.concurrent.TimeUnit.SECONDS));
+        fils.shutdown();
+        assertThat(issues).containsExactlyInAnyOrder("OK", "ReclamationImpossibleException");
+        assertThat(jdbcTemplate.queryForObject("select count(*) from revisions_note r join reponses_etudiant e on e.id = r.reponse_id"
+                + " where e.soumission_id = ?", Integer.class, cas.copieId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Revue : résultats publiés sans date de publication connue : réclamation refusée (jamais un délai sans fin)")
+    void sansDateDePublication() throws Exception {
+        Cas cas = copiePubliee();
+        jdbcTemplate.update("update evaluations set resultats_publies_le = null where id = ?", cas.evaluationId());
+        mockMvc.perform(post("/etudiant/reclamations").header("Authorization", bearer(cas.etudiant(), "motDePasse"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corps(cas.copieId(), cas.question1(), "Ma réponse correspond au cours.")))
                 .andExpect(status().isConflict());
     }
 

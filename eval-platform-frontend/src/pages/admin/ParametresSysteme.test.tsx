@@ -121,6 +121,21 @@ describe("paramètres système (DS-18, V2 : modifiables avec historique)", () =>
     expect(within(historique).getByText(/Admin Directeur/)).toBeTruthy()
   })
 
+  it("revue : historique sur plusieurs pages : « Plus anciens » et « Plus récents » lisent la page voulue", async () => {
+    const ligne = (motif: string) => ({ cle: "CONNEXION_MAX_ECHECS", libelle: "Échecs de connexion avant blocage",
+      ancienneValeur: 5, nouvelleValeur: 3, motif, auteur: "Admin", modifieLe: "2026-12-02T09:30:00" })
+    vi.mocked(historiqueParametres).mockImplementation(async (page = 0) =>
+      ({ content: [ligne(page === 0 ? "Récent" : "Ancien")], page, totalPages: 2, totalElements: 21 }))
+    afficher()
+    expect(await screen.findByText(/Récent/)).toBeTruthy()
+    expect(screen.getByText("Page 1 sur 2")).toBeTruthy()
+    expect((screen.getByRole("button", { name: "Plus récents" }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Plus anciens" }))
+    expect(await screen.findByText(/Ancien/)).toBeTruthy()
+    expect(historiqueParametres).toHaveBeenLastCalledWith(1)
+    expect((screen.getByRole("button", { name: "Plus anciens" }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it("historique vide : message clair", async () => {
     afficher()
     expect(await screen.findByText("Aucun changement pour l'instant.")).toBeTruthy()

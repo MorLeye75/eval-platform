@@ -132,6 +132,24 @@ describe("copie d'un étudiant vue par l'enseignant", () => {
     await waitFor(() => expect(reviserNote).toHaveBeenCalledWith(11, 4, "Seul un espace final diffère."))
   })
 
+  it("revue : QCM à barème négatif : une note jusqu'à moins la pénalité est acceptée, pas en dessous", async () => {
+    vi.mocked(lireCopie).mockResolvedValue(copie({ reponses: [{
+      reponseId: 13, ordre: 1, type: "QCM", enonce: "Protocole fiable ?", pointsMax: 2, noteMin: -0.5, note: 2, notee: true,
+      commentaire: null, texte: null, code: null, langage: null, choix: [], casDeTests: [], revisions: [],
+    }] }))
+    vi.mocked(reviserNote).mockResolvedValue({ reponseId: 13, ancienneNote: 2, nouvelleNote: -0.5, noteFinale: 0 })
+    afficher()
+    const q = await screen.findByRole("article", { name: /Protocole fiable/ })
+    fireEvent.click(within(q).getByRole("button", { name: /Réviser la note/ }))
+    fireEvent.change(within(q).getByLabelText("Motif (montré à l'étudiant)"), { target: { value: "Réponse fausse." } })
+    fireEvent.change(within(q).getByLabelText("Nouvelle note"), { target: { value: "-1" } })
+    fireEvent.click(within(q).getByRole("button", { name: "Enregistrer la révision" }))
+    expect(await within(q).findByText(/entre -0,5 et 2/)).toBeTruthy()
+    fireEvent.change(within(q).getByLabelText("Nouvelle note"), { target: { value: "-0.5" } })
+    fireEvent.click(within(q).getByRole("button", { name: "Enregistrer la révision" }))
+    await waitFor(() => expect(reviserNote).toHaveBeenCalledWith(13, -0.5, "Réponse fausse."))
+  })
+
   it("une note hors barème est refusée avant l'envoi", async () => {
     afficher()
     const q = await screen.findByRole("article", { name: /Afficher l'entrée/ })

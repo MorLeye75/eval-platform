@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { lireNoteSaisie } from "@/lib/correctionsIA"
+import { CLE_CORRECTIONS_IA, CLE_NOTES_MANUELLES, lireNoteSaisie } from "@/lib/correctionsIA"
+import { cleCopie } from "@/lib/copiesEnseignant"
+import { cleResultats, cleStatistiques } from "@/lib/statistiquesEnseignant"
 import { messageErreur } from "@/lib/passation"
 import {
   CLE_RECLAMATIONS_RECUES,
@@ -125,7 +127,14 @@ function Decision({ r }: { r: ReclamationApi }) {
   const decision = useMutation({
     mutationFn: (action: { type: "accepter"; note: number } | { type: "rejeter" }) =>
       action.type === "accepter" ? accepterReclamation(r.id, action.note, reponse) : rejeterReclamation(r.id, reponse),
-    onSuccess: () => { setErreur(null); client.invalidateQueries({ queryKey: CLE_RECLAMATIONS_RECUES }) },
+    onSuccess: () => {
+      setErreur(null)
+      // Revue : la note revue se voit aussi dans la copie, les notes, les statistiques et les corrections
+      for (const queryKey of [CLE_RECLAMATIONS_RECUES, cleCopie(r.soumissionId), cleResultats(r.evaluationId),
+        cleStatistiques(r.evaluationId), CLE_CORRECTIONS_IA, CLE_NOTES_MANUELLES]) {
+        void client.invalidateQueries({ queryKey })
+      }
+    },
     onError: (e) => setErreur(messageErreur(e, "La décision n'a pas pu être enregistrée.")),
   })
 

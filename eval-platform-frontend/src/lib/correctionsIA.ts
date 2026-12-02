@@ -121,10 +121,10 @@ export async function listerANoterAlaMain() {
   return data
 }
 
-/** Note saisie (virgule ou point) ; null si absente ou hors de [0, barème]. */
-export function lireNoteSaisie(saisie: string, pointsMax: number): number | null {
+/** Note saisie (virgule ou point) ; null si absente ou hors de [min, barème] (min : 0, ou moins la pénalité d'un QCM). */
+export function lireNoteSaisie(saisie: string, pointsMax: number, min = 0): number | null {
   const texte = saisie.trim().replace(",", ".")
   if (texte === "") return null
   const note = Number(texte)
-  return Number.isFinite(note) && note >= 0 && note <= pointsMax ? note : null
+  return Number.isFinite(note) && note >= min && note <= pointsMax ? note : null
 }

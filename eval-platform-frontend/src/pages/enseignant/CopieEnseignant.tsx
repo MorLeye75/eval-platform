@@ -15,9 +15,10 @@ import {
   type CopieEnseignantApi,
   type ReponseCopieApi,
 } from "@/lib/copiesEnseignant"
-import { lireNoteSaisie, noterReponse } from "@/lib/correctionsIA"
+import { CLE_CORRECTIONS_IA, CLE_NOTES_MANUELLES, lireNoteSaisie, noterReponse } from "@/lib/correctionsIA"
+import { CLE_RECLAMATIONS_RECUES } from "@/lib/reclamations"
 import { LANGAGES_LABELS } from "@/lib/langages"
-import { cleResultats } from "@/lib/statistiquesEnseignant"
+import { cleResultats, cleStatistiques } from "@/lib/statistiquesEnseignant"
 import { messageErreur } from "@/lib/passation"
 import { cleIntegriteCopie, lireIntegriteCopie } from "@/lib/integrite"
 import { BadgeNiveau, MotifsIntegrite } from "./IndiceIntegrite"
@@ -253,13 +254,19 @@ function Historique({ r }: { r: ReponseCopieApi }) {
   )
 }
 
+/** Revue : une note changée se voit partout où elle compte (copie, notes, statistiques, corrections, réclamations). */
 function useRafraichir(copie: CopieEnseignantApi) {
   const client = useQueryClient()
   return () => {
-    void client.invalidateQueries({ queryKey: cleCopie(copie.soumissionId) })
-    void client.invalidateQueries({ queryKey: cleResultats(copie.evaluationId) })
+    for (const queryKey of [cleCopie(copie.soumissionId), cleResultats(copie.evaluationId), cleStatistiques(copie.evaluationId),
+      CLE_CORRECTIONS_IA, CLE_NOTES_MANUELLES, CLE_RECLAMATIONS_RECUES, cleIntegriteCopie(copie.soumissionId)]) {
+      void client.invalidateQueries({ queryKey })
+    }
   }
 }
+
+/** -0.5 → « -0,5 » (message d'erreur lisible). */
+const borne = (n: number) => String(n).replace(".", ",")
 
 function Revision({ copie, r, reponseId }: { copie: CopieEnseignantApi; r: ReponseCopieApi; reponseId: number }) {
   const [ouvert, setOuvert] = useState(false)
@@ -284,8 +291,9 @@ function Revision({ copie, r, reponseId }: { copie: CopieEnseignantApi; r: Repon
   }
 
   function enregistrer() {
-    const valeur = lireNoteSaisie(note, r.pointsMax)
-    if (valeur === null) { setErreur(`Saisissez une note comprise entre 0 et ${r.pointsMax}.`); return }
+    const min = r.noteMin ?? 0
+    const valeur = lireNoteSaisie(note, r.pointsMax, min)
+    if (valeur === null) { setErreur(`Saisissez une note comprise entre ${borne(min)} et ${borne(r.pointsMax)}.`); return }
     if (!motif.trim()) { setErreur("Le motif est obligatoire : il est conservé et montré à l'étudiant."); return }
     reviser.mutate({ note: valeur, motif: motif.trim() })
   }
@@ -295,7 +303,7 @@ function Revision({ copie, r, reponseId }: { copie: CopieEnseignantApi; r: Repon
     <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`${base}-note`} className="text-sm font-medium">Nouvelle note</label>
-        <Input id={`${base}-note`} type="number" min={0} max={r.pointsMax} step={0.5} value={note}
+        <Input id={`${base}-note`} type="number" min={r.noteMin ?? 0} max={r.pointsMax} step={0.5} value={note}
                onChange={(e) => { setNote(e.target.value); setErreur(null) }} className="w-24 rounded-lg" />
         <span className="text-sm text-muted-foreground">/ {nombre(r.pointsMax)}</span>
       </div>

@@ -24,6 +24,16 @@ function pleinEcranDisponible() {
   return typeof document.documentElement.requestFullscreen === "function"
 }
 
+/**
+ * Revue : texte sélectionné dans une zone de texte ou un champ. Firefox et Safari n'exposent pas cette sélection par
+ * window.getSelection() : sans ceci, un copier-coller interne à l'épreuve était signalé comme venu de l'extérieur.
+ */
+function selectionDuChamp(cible: EventTarget | null): string {
+  if (!(cible instanceof HTMLTextAreaElement || cible instanceof HTMLInputElement)) return ""
+  const { selectionStart: debut, selectionEnd: fin, value } = cible
+  return debut !== null && fin !== null && fin > debut ? value.substring(debut, fin) : ""
+}
+
 /** Espaces et retours à la ligne ignorés : un copier-coller interne reformaté par l'éditeur reste reconnu. */
 const normaliser = (texte: string) => texte.replace(/\s+/g, "")
 
@@ -100,7 +110,7 @@ export function useSurveillance({
   useEffect(() => {
     if (!actif) return
     function copie(e: ClipboardEvent) {
-      const texte = e.clipboardData?.getData("text/plain") || window.getSelection()?.toString() || ""
+      const texte = e.clipboardData?.getData("text/plain") || selectionDuChamp(e.target) || window.getSelection()?.toString() || ""
       if (texte) copieInterne.current = normaliser(texte)
     }
     function colle(e: ClipboardEvent) {

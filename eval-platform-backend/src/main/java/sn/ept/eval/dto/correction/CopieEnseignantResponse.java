@@ -17,8 +17,9 @@ public record CopieEnseignantResponse(Long soumissionId, Long evaluationId, Stri
                                       List<Reponse> reponses) {
 
     /** Une question de la copie ; {@code reponseId} est nul si l'étudiant n'a rien enregistré pour elle. */
-    public record Reponse(Long reponseId, Integer ordre, String type, String enonce, double pointsMax, Double note,
-                          boolean notee, String commentaire, String texte, String code, String langage,
+    /** {@code noteMin} : 0, ou moins la pénalité pour un QCM à barème négatif (borne basse d'une révision). */
+    public record Reponse(Long reponseId, Integer ordre, String type, String enonce, double pointsMax, double noteMin,
+                          Double note, boolean notee, String commentaire, String texte, String code, String langage,
                           List<Choix> choix, List<Cas> casDeTests, List<Revision> revisions) {}
 
     public record Choix(String texte, boolean coche, boolean correct) {}

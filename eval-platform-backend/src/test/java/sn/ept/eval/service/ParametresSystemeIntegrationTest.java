@@ -32,6 +32,8 @@ class ParametresSystemeIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private sn.ept.eval.repository.ParametreSystemeRepository parametreRepository;
+    @Autowired private sn.ept.eval.repository.UtilisateurRepository utilisateurRepository;
 
     @Test
     @DisplayName("La configuration distingue les paramètres modifiables (clé, bornes) de ceux fixés par le code ou le déploiement")
@@ -132,5 +134,18 @@ class ParametresSystemeIntegrationTest {
                         .content("{\"email\":\"" + email + "\",\"motDePasse\":\"" + motDePasse + "\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return "Bearer " + JsonPath.read(reponse, "$.token");
+    }
+
+    @Test
+    @DisplayName("Revue : un paramètre neuf s'insère toujours (jamais une mise à jour silencieuse) : une clé déjà prise donne un conflit")
+    void insertionEtNonFusion() {
+        sn.ept.eval.model.Utilisateur admin = utilisateurRepository.findByEmail("admin@ept.sn").orElseThrow();
+        String cle = "CLE_ESSAI_" + System.nanoTime();
+        parametreRepository.saveAndFlush(new sn.ept.eval.model.ParametreSysteme(cle, 4, java.time.LocalDateTime.now(), admin));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        parametreRepository.saveAndFlush(new sn.ept.eval.model.ParametreSysteme(cle, 9, java.time.LocalDateTime.now(), admin)))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(jdbcTemplate.queryForObject("select valeur from parametres_systeme where cle = ?", Integer.class, cle)).isEqualTo(4);
+        jdbcTemplate.update("delete from parametres_systeme where cle = ?", cle);
     }
 }

@@ -148,7 +148,14 @@ function FormulaireParametre({ p, fermer }: { p: ParametreApi; fermer: () => voi
 }
 
 function HistoriqueChangements() {
-  const historique = useQuery({ queryKey: CLE_HISTORIQUE_PARAMETRES, queryFn: () => historiqueParametres(0) })
+  // Revue : l'historique se parcourt page par page (20 changements par page côté serveur)
+  const [page, setPage] = useState(0)
+  const historique = useQuery({
+    queryKey: [...CLE_HISTORIQUE_PARAMETRES, page],
+    queryFn: () => historiqueParametres(page),
+    placeholderData: (precedent) => precedent,
+  })
+  const totalPages = historique.data?.totalPages ?? 0
   return (
     <Card className="rounded-2xl border-border/60 shadow-sm">
       <CardHeader className="pb-2">
@@ -171,6 +178,19 @@ function HistoriqueChangements() {
               </li>
             ))}
           </ul>
+        )}
+        {totalPages > 1 && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <Button variant="outline" size="sm" className="rounded-xl" disabled={page === 0 || historique.isFetching}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}>
+              Plus récents
+            </Button>
+            <span className="text-xs text-muted-foreground">{`Page ${page + 1} sur ${totalPages}`}</span>
+            <Button variant="outline" size="sm" className="rounded-xl" disabled={page >= totalPages - 1 || historique.isFetching}
+                    onClick={() => setPage((p) => p + 1)}>
+              Plus anciens
+            </Button>
+          </div>
         )}
       </CardContent>
     </Card>

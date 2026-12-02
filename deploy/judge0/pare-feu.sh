@@ -41,6 +41,15 @@ done
 iptables -I DOCKER-USER 1 -p tcp --dport "$PORT" -j DROP
 iptables -I DOCKER-USER 1 -p tcp --dport "$PORT" -s "$PLATEFORME_IP" -j ACCEPT
 
+# 3. IPv6 : la plateforme parle à Judge0 en IPv4 ; en IPv6, le port est fermé à tous (sans doublon au second passage)
+if command -v ip6tables > /dev/null 2>&1; then
+  ip6tables -N DOCKER-USER 2> /dev/null || true
+  while ip6tables -C DOCKER-USER -p tcp --dport "$PORT" -j DROP 2> /dev/null; do
+    ip6tables -D DOCKER-USER -p tcp --dport "$PORT" -j DROP
+  done
+  ip6tables -I DOCKER-USER 1 -p tcp --dport "$PORT" -j DROP
+fi
+
 echo "Pare-feu posé : SSH depuis $ADMIN_RESEAU, Judge0 ($PORT) depuis $PLATEFORME_IP seulement."
 echo "Vérifier depuis le serveur de la plateforme : JUDGE0_TOKEN=… ./verifier.sh http://<adresse interne de cet hôte>:$PORT"
 echo "Vérifier depuis une autre machine : la connexion au port $PORT doit échouer."

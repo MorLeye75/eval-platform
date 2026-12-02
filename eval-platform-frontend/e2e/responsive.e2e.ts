@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
-import { PARTIEL, RESEAUX, copieEtudiant, evaluationEnseignant } from "./outils"
+import { PARTIEL, RESEAUX, copieDeLEvaluation, copieEtudiant, evaluationEnseignant, poserBrouillon } from "./outils"
 
 /**
  * Affichage sur téléphone : aucune page ne doit être plus large que l'écran. Sinon le navigateur mobile affiche toute
@@ -87,9 +87,12 @@ test("étudiant : l'écran d'épreuve tient dans l'écran", async ({ page, reque
 
 test("enseignant : toutes les pages de l'espace tiennent dans l'écran", async ({ page, request }) => {
   const reseaux = await evaluationEnseignant(request, RESEAUX)
+  const copie = await copieDeLEvaluation(request, RESEAUX)
   await connecter(page, "prof@ept.sn", "prof123")
+  // Revue : sans brouillon, l'éditeur de questions renvoyait à l'étape 1 (testée deux fois, l'éditeur jamais)
+  await poserBrouillon(page)
   await verifierPages(page, ["/enseignant", "/enseignant/evaluations", "/enseignant/evaluations/creation",
-    "/enseignant/evaluations/creation/questions", "/enseignant/statistiques", "/enseignant/supervision",
+    "/enseignant/evaluations/creation/questions", `/enseignant/copies/${copie}`, "/enseignant/statistiques", "/enseignant/supervision",
     "/enseignant/validation-ia", "/enseignant/publication", "/enseignant/export", "/enseignant/notifications",
     "/enseignant/reclamations", `/enseignant/evaluations/${reseaux}/integrite`])
 })

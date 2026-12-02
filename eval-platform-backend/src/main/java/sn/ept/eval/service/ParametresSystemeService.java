@@ -51,6 +51,8 @@ public class ParametresSystemeService implements Reglages {
     private record Instantane(Map<String, Integer> valeurs, long expireA) {}
 
     private volatile Instantane cache;
+    /** Revue : incrémentée à chaque changement ; une lecture commencée avant n'écrit pas son instantané périmé. */
+    private final java.util.concurrent.atomic.AtomicLong generation = new java.util.concurrent.atomic.AtomicLong();
 
     public ParametresSystemeService(ParametreSystemeRepository parametreRepository,
                                     HistoriqueParametreRepository historiqueRepository,
@@ -91,10 +93,12 @@ public class ParametresSystemeService implements Reglages {
         Instantane c = cache;
         long maintenant = System.nanoTime();
         if (c == null || maintenant - c.expireA() > 0) {
+            long avant = generation.get();
             Map<String, Integer> valeurs = parametreRepository.findAll().stream()
                     .collect(Collectors.toUnmodifiableMap(ParametreSysteme::getCle, ParametreSysteme::getValeur));
             c = new Instantane(valeurs, maintenant + DUREE_CACHE_SECONDES * 1_000_000_000L);
-            cache = c;
+            // Un changement validé pendant la lecture : valeurs utilisées cette fois, mais pas gardées 30 s
+            if (generation.get() == avant) cache = c;
         }
         return c.valeurs();
     }
@@ -132,17 +136,20 @@ public class ParametresSystemeService implements Reglages {
         if (existant.isPresent()) {
             existant.get().modifier(valeur, maintenant, admin);
         } else {
-            parametreRepository.save(new ParametreSysteme(parametre.name(), valeur, maintenant, admin));
+            // Inséré tout de suite : un premier changement simultané du même paramètre échoue ici (409), sans historique
+            parametreRepository.saveAndFlush(new ParametreSysteme(parametre.name(), valeur, maintenant, admin));
         }
         historiqueRepository.save(new HistoriqueParametre(parametre.name(), ancienne, valeur, motif, maintenant, admin));
         log.info("[Paramètres] {} : {} -> {} par l'administrateur ID={}", parametre.name(), ancienne, valeur, admin.getId());
 
         // Cache vidé tout de suite (lecture dans cette transaction) et après la validation (lectures concurrentes)
+        generation.incrementAndGet();
         cache = null;
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
+                    generation.incrementAndGet();
                     cache = null;
                 }
             });

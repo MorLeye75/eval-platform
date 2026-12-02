@@ -130,6 +130,58 @@ class RevisionNoteIntegrationTest {
     }
 
     @Test
+    @DisplayName("Revue : QCM à barème négatif (pénalité 0,5) : révisable jusqu'à -0,5 (pas en dessous), borne annoncée dans la copie")
+    void revisionQcmNegative() throws Exception {
+        String email = nouvelEtudiant();
+        Long[] ids = transactionTemplate.execute(tx -> {
+            Enseignant prof = (Enseignant) utilisateurRepository.findByEmail("prof@ept.sn").orElseThrow();
+            Evaluation e = new Evaluation();
+            e.setTitre("Révision QCM " + UUID.randomUUID());
+            e.setDureeStandard(30);
+            e.setDateOuverture(LocalDateTime.now().minusHours(3));
+            e.setDateFermeture(LocalDateTime.now().minusHours(1));
+            e.setStatut(StatutEvaluation.TERMINEE);
+            e.setResultatsPublies(false);
+            e.setEnseignant(prof);
+            e.setPromotions(new HashSet<>(Set.of(promotionRepository.findByNom("DIC2 Informatique").orElseThrow())));
+            QuestionQCM qcm = new QuestionQCM("Protocole fiable ?", 1, 2.0, false);
+            qcm.setPenalite(0.5);
+            qcm.addChoix(new ChoixReponse("TCP", true));
+            qcm.addChoix(new ChoixReponse("UDP", false));
+            e.addQuestion(qcm);
+            e = evaluationRepository.saveAndFlush(e);
+            Soumission s = new Soumission();
+            s.setEvaluation(e);
+            s.setEtudiant((Etudiant) utilisateurRepository.findByEmail(email).orElseThrow());
+            s.setDateRemise(LocalDateTime.now().minusHours(1).minusMinutes(5));
+            ReponseQCM rq = new ReponseQCM();
+            rq.setQuestion(qcm);
+            rq.setChoixCoches(Set.of(qcm.getChoix().get(0)));
+            rq.setNoteObtenue(2.0);
+            rq.setValideeParProf(true);
+            s.addReponse(rq);
+            s.setStatut(StatutSoumission.EVALUE);
+            s.setNoteFinale(2.0);
+            s = soumissionRepository.saveAndFlush(s);
+            return new Long[]{s.getId(), rq.getId()};
+        });
+        String prof = bearer("prof@ept.sn", "prof123");
+        String url = "/enseignant/reponses/" + ids[1] + "/revision";
+
+        mockMvc.perform(get("/enseignant/soumissions/" + ids[0] + "/copie").header("Authorization", prof))
+                .andExpect(jsonPath("$.reponses[0].noteMin").value(-0.5));
+        mockMvc.perform(put(url).header("Authorization", prof).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":-0.75,\"motif\":\"Sous la pénalité\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(url).header("Authorization", prof).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":-0.5,\"motif\":\"Mauvaise réponse en réalité\"}"))
+                .andExpect(status().isOk());
+        assertThat(noteDe(ids[1])).isEqualTo(-0.5);
+        // La note finale ne passe jamais sous 0
+        assertThat(jdbcTemplate.queryForObject("select note_finale from soumissions where id = ?", Double.class, ids[0])).isEqualTo(0.0);
+    }
+
+    @Test
     @DisplayName("V2 — Résultats publiés : la note reste révisable avec motif, l'historique la trace et l'étudiant est prévenu")
     void apresPublicationLaRevisionEstTraceeEtNotifiee() throws Exception {
         Copie c = copie(true, true);

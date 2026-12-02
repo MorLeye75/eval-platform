@@ -20,13 +20,14 @@ services:
     image: vllm/vllm-openai:v0.10.1
     environment:
       - IA_MODELE=${IA_MODELE:-openai/gpt-oss-20b}
-      - IA_CLE=${IA_CLE:-}
+      # Lue par vLLM dans l'environnement : en argument (--api-key), elle se lisait dans la liste des processus
+      - VLLM_API_KEY=${IA_CLE:-}
     # Clé exigée au démarrage du seul service vLLM (le profil Ollama n'en a pas besoin)
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
-        test -n "$$IA_CLE" || { echo "IA_CLE manquante dans .env (même valeur que LLM_API_KEY du backend)"; exit 1; };
-        exec python3 -m vllm.entrypoints.openai.api_server --model "$$IA_MODELE" --api-key "$$IA_CLE"
+        test -n "$$VLLM_API_KEY" || { echo "IA_CLE manquante dans .env (même valeur que LLM_API_KEY du backend)"; exit 1; };
+        exec python3 -m vllm.entrypoints.openai.api_server --model "$$IA_MODELE"
         --max-model-len 8192 --gpu-memory-utilization 0.90
     ports:
       # Interface interne seulement (jamais publique) ; pare-feu : la plateforme seule, comme pour Judge0
@@ -44,6 +45,8 @@ services:
     <<: *journal
     restart: always
 
+  # Ollama n'a pas de clé : n'importe quelle machine qui atteint son port l'utilise. IA_ECOUTE ne doit donc jamais
+  # être une adresse publique, et le pare-feu doit réserver le port 11434 au seul serveur de la plateforme.
   ollama:
     profiles: ["ollama"]
     image: ollama/ollama:0.11.4
