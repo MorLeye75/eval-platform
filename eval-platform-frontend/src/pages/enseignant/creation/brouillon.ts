@@ -60,6 +60,8 @@ export interface QuestionLocal {
   dureeQuestion?: number  // secondes
   /** V2 : paramètres tirés pour chaque copie, « a=2..9; b=1..5 », utilisés en {{a+b}} dans l'énoncé et les choix. */
   parametres?: string
+  /** V2.1 : questions ouvertes, critères de correction transmis à l'IA, jamais montrés aux étudiants. */
+  grilleCorrection?: string
 }
 
 export interface BrouillonEvaluation {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AxiosError, type AxiosResponse } from "axios"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -7,6 +7,7 @@ import {
   genererPropositionsIA,
   listerANoterAlaMain,
   listerCorrectionsIA,
+  mesurerIA,
   rejeterProposition,
   validerProposition,
   type PropositionIAApi,
@@ -21,6 +22,7 @@ vi.mock("@/lib/correctionsIA", async (original) => ({
   listerANoterAlaMain: vi.fn(),
   validerProposition: vi.fn(),
   rejeterProposition: vi.fn(),
+  mesurerIA: vi.fn(),
 }))
 vi.mock("@/lib/evaluationsEnseignant", async (original) => ({
   ...(await original<typeof import("@/lib/evaluationsEnseignant")>()),
@@ -52,6 +54,10 @@ async function ouvrirLaPremiere() {
 describe("validation des corrections IA (DS-08)", () => {
   beforeEach(() => {
     vi.mocked(listerANoterAlaMain).mockResolvedValue([])
+    vi.mocked(mesurerIA).mockResolvedValue({
+      decidees: 0, enAttente: 1, accepteesTelles: 0, notesChangees: 0, rejetees: 0,
+      tauxAcceptation: null, ecartMoyen: null, biais: null, ecartsImportants: 0, questions: [],
+    })
     vi.mocked(listerCorrectionsIA).mockResolvedValue({ propositions: [proposition(1), proposition(2, { statut: "VALIDEE", noteRetenue: 4 })], enCours: 0 })
     vi.mocked(mesEvaluationsEnseignant).mockResolvedValue([terminee])
     vi.mocked(validerProposition).mockResolvedValue({ reponseId: 10, noteRetenue: 4.5, copieEvaluee: false, noteFinale: null })
@@ -112,7 +118,7 @@ describe("validation des corrections IA (DS-08)", () => {
     vi.mocked(genererPropositionsIA).mockResolvedValue({ evaluationId: 7, nbReponsesAProposer: 3 })
     afficher()
     const choix = await screen.findByLabelText("Évaluation terminée :")
-    await screen.findByRole("option", { name: "Génie logiciel" })
+    await within(choix).findByRole("option", { name: "Génie logiciel" })
     fireEvent.change(choix, { target: { value: "7" } })
     fireEvent.click(screen.getByRole("button", { name: /Générer les propositions/ }))
     await waitFor(() => expect(genererPropositionsIA).toHaveBeenCalledWith(7))

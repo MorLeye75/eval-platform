@@ -43,6 +43,10 @@ public class QuestionRequestDTO {
     /** V2 : paramètres tirés pour chaque copie, « a=2..9; b=1..5 » (facultatif). */
     private String parametres;
 
+    /** V2.1 : questions ouvertes uniquement, critères transmis au modèle d'IA, jamais montrés à l'étudiant (facultatif). */
+    @Size(max = 5000, message = "La grille de correction est limitée à 5000 caractères")
+    private String grilleCorrection;
+
     @Valid
     private List<ChoixDTO> choix = new ArrayList<>();
 
@@ -68,6 +72,9 @@ public class QuestionRequestDTO {
 
     public String getParametres() { return parametres; }
     public void setParametres(String parametres) { this.parametres = parametres; }
+
+    public String getGrilleCorrection() { return grilleCorrection; }
+    public void setGrilleCorrection(String grilleCorrection) { this.grilleCorrection = grilleCorrection; }
 
     public Integer getDureeQuestion() { return dureeQuestion; }
     public void setDureeQuestion(Integer dureeQuestion) { this.dureeQuestion = dureeQuestion; }

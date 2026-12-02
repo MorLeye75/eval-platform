@@ -68,6 +68,41 @@ export async function noterReponse(reponseId: number, note: number) {
   return data
 }
 
+/** V2.1 — Mesure de l'IA : note proposée comparée à la note retenue, sur les propositions décidées. */
+export interface MesureIAApi {
+  decidees: number
+  enAttente: number
+  accepteesTelles: number
+  notesChangees: number
+  rejetees: number
+  /** Entre 0 et 1 ; null tant qu'aucune proposition n'est décidée (de même pour les deux suivants). */
+  tauxAcceptation: number | null
+  /** Moyenne de |proposée − retenue|, en points. */
+  ecartMoyen: number | null
+  /** Moyenne de (proposée − retenue) : positif = l'IA note plus haut que l'enseignant. */
+  biais: number | null
+  /** Propositions dont l'écart dépasse le quart du barème de la question. */
+  ecartsImportants: number
+  questions: {
+    questionId: number
+    evaluationId: number
+    evaluation: string
+    enonce: string
+    pointsMax: number
+    decidees: number
+    ecartMoyen: number
+    biais: number
+  }[]
+}
+
+/** V2.1 : mesure sur toutes les évaluations de l'enseignant, ou sur une seule. */
+export async function mesurerIA(evaluationId?: number) {
+  const { data } = await api.get<MesureIAApi>("/enseignant/corrections-ia/mesure", {
+    params: evaluationId === undefined ? {} : { evaluationId },
+  })
+  return data
+}
+
 export interface ReponseANoterApi {
   reponseId: number
   evaluationId: number

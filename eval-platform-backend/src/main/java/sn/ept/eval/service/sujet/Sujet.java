@@ -4,6 +4,7 @@ import org.hibernate.Hibernate;
 import sn.ept.eval.model.ChoixReponse;
 import sn.ept.eval.model.Evaluation;
 import sn.ept.eval.model.Question;
+import sn.ept.eval.model.QuestionOuverte;
 import sn.ept.eval.model.QuestionQCM;
 import sn.ept.eval.model.Soumission;
 
@@ -110,6 +111,12 @@ public final class Sujet {
         return rendreSur(question.getEnonce(), valeurs(copie, question));
     }
 
+    /** V2.1 : grille de correction avec les valeurs de cette copie (null si la question n'est pas ouverte ou n'en a pas). */
+    public static String grille(Soumission copie, Question question) {
+        if (!(Hibernate.unproxy(question) instanceof QuestionOuverte ouverte) || ouverte.getGrilleCorrection() == null) return null;
+        return rendreSur(ouverte.getGrilleCorrection(), valeurs(copie, question));
+    }
+
     /** Texte d'un choix tel que l'étudiant de cette copie le lit. */
     public static String texteChoix(Soumission copie, Question question, ChoixReponse choix) {
         return rendreSur(choix.getTexte(), valeurs(copie, question));
@@ -155,6 +162,7 @@ public final class Sujet {
         List<String> textes = new ArrayList<>();
         textes.add(question.getEnonce());
         if (reelle instanceof QuestionQCM qcm) qcm.getChoix().forEach(c -> textes.add(c.getTexte()));
+        if (reelle instanceof QuestionOuverte ouverte && ouverte.getGrilleCorrection() != null) textes.add(ouverte.getGrilleCorrection());
         boolean gabarits = textes.stream().anyMatch(t -> t != null && t.contains("{{"));
         if (parametres.estVide()) {
             if (gabarits) {

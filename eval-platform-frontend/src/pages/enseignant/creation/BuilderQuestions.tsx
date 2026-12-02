@@ -307,6 +307,26 @@ export default function BuilderQuestions() {
                       </p>
                     </div>
 
+                    {/* V2.1 : grille de correction, transmise à l'IA avec l'énoncé */}
+                    {q.type === "OUVERTE" && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label>Grille de correction (facultatif)</Label>
+                        <textarea
+                          aria-label={`Grille de correction de la question ${idx + 1}`}
+                          value={q.grilleCorrection ?? ""}
+                          onChange={(e) => updateQuestion(q.localId, { grilleCorrection: e.target.value })}
+                          rows={3}
+                          maxLength={5000}
+                          className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary resize-y"
+                          placeholder={"2 pts : définit la notion.\n1 pt : donne un exemple.\n1 pt : cite une limite."}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Les critères attendus et leurs points : l'IA les applique pour proposer sa note et dit lesquels
+                          manquent. La grille n'est jamais montrée aux étudiants. Elle peut utiliser les paramètres ({"{{a+b}}"}).
+                        </p>
+                      </div>
+                    )}
+
                     {/* ── Choix : QCM et quiz chronométré ── */}
                     {(q.type === "QCM" || q.type === "QUIZ_CHRONOMETREE") && (
                       <div className="flex flex-col gap-3">

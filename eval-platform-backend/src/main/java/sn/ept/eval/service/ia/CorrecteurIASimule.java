@@ -20,8 +20,10 @@ import java.util.stream.Collectors;
 public class CorrecteurIASimule implements CorrecteurIA {
 
     @Override
-    public Proposition proposer(String enonce, double bareme, String texteEtudiant) {
-        Set<String> motsEnonce = mots(enonce);
+    public Proposition proposer(String enonce, String grille, double bareme, String texteEtudiant) {
+        // V2.1 : avec une grille, ce sont ses mots (les critères de l'enseignant) que la réponse doit reprendre
+        boolean avecGrille = grille != null && !grille.isBlank();
+        Set<String> motsEnonce = mots(avecGrille ? grille : enonce);
         Set<String> motsReponse = mots(texteEtudiant);
         if (motsReponse.isEmpty()) {
             return new Proposition(0.0, "Aucune réponse.");
@@ -31,7 +33,7 @@ public class CorrecteurIASimule implements CorrecteurIA {
         double longueur = Math.min(1.0, motsReponse.size() / 30.0); // 30 mots distincts = réponse développée
         double ratio = 0.5 * Math.min(1.0, couvertureEnonce * 2) + 0.5 * longueur;
         double note = BigDecimal.valueOf(CorrecteurIA.borner(ratio * bareme, bareme)).setScale(1, RoundingMode.HALF_UP).doubleValue();
-        return new Proposition(note, "Proposition simulée (sans modèle de langage) : " + communs + " mot(s) de l'énoncé repris, "
+        return new Proposition(note, "Proposition simulée (sans modèle de langage) : " + communs + " mot(s) " + (avecGrille ? "de la grille" : "de l'énoncé") + " repris, "
                 + motsReponse.size() + " mot(s) distinct(s). À vérifier par l'enseignant.");
     }
 

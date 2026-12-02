@@ -10,7 +10,16 @@ package sn.ept.eval.service.ia;
  */
 public interface CorrecteurIA {
 
-    Proposition proposer(String enonce, double bareme, String texteEtudiant);
+    /**
+     * @param grille V2.1 : critères de correction de l'enseignant (facultatifs, null ou vide = sans grille). Ils viennent
+     *               de l'enseignant et guident la note ; le texte de l'étudiant, lui, n'est jamais une consigne.
+     */
+    Proposition proposer(String enonce, String grille, double bareme, String texteEtudiant);
+
+    /** Sans grille de correction. */
+    default Proposition proposer(String enonce, double bareme, String texteEtudiant) {
+        return proposer(enonce, null, bareme, texteEtudiant);
+    }
 
     record Proposition(double note, String justification) {}
 

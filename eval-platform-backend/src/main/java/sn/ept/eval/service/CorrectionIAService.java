@@ -10,6 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import sn.ept.eval.dto.correction.CorrectionsIAResponse;
+import sn.ept.eval.dto.correction.MesureIAResponse;
 import sn.ept.eval.dto.correction.NoteRequest;
 import sn.ept.eval.dto.correction.NoteResponse;
 import sn.ept.eval.dto.correction.PropositionIAResponse;
@@ -65,7 +66,7 @@ public class CorrectionIAService {
 
     // ------------------------------------------------------------------ B — une proposition (tâche asynchrone)
 
-    private record AProposer(String enonce, double bareme, String texte) {}
+    private record AProposer(String enonce, String grille, double bareme, String texte) {}
 
     /** Propose une note pour une réponse. N'échoue jamais : une indisponibilité du modèle laisse la réponse à noter à la main. */
     public void proposer(Long reponseId) {
@@ -76,7 +77,7 @@ public class CorrectionIAService {
             if (donnees.texte() == null || donnees.texte().isBlank()) {
                 proposition = new Proposition(0.0, "Aucune réponse.");
             } else {
-                proposition = correcteur.proposer(donnees.enonce(), donnees.bareme(), donnees.texte());
+                proposition = correcteur.proposer(donnees.enonce(), donnees.grille(), donnees.bareme(), donnees.texte());
             }
             double note = CorrecteurIA.borner(proposition.note(), donnees.bareme());
             String justification = note == proposition.note() ? proposition.justification()
@@ -93,8 +94,9 @@ public class CorrectionIAService {
         ReponseOuverte r = reponseOuverteRepository.findById(reponseId).orElse(null);
         if (r == null || !proposable(r)) return null;
         Question question = (Question) Hibernate.unproxy(r.getQuestion());
-        // V2 : l'énoncé tel que l'étudiant l'a lu (valeurs de ses paramètres)
-        return new AProposer(Sujet.enonce(r.getSoumission(), question), question.getPoints(), r.getTexteSoumis());
+        // V2 : l'énoncé tel que l'étudiant l'a lu (valeurs de ses paramètres) ; V2.1 : la grille avec ces mêmes valeurs
+        return new AProposer(Sujet.enonce(r.getSoumission(), question), Sujet.grille(r.getSoumission(), question),
+                question.getPoints(), r.getTexteSoumis());
     }
 
     private void ecrire(Long reponseId, double note, String justification) {
@@ -140,6 +142,56 @@ public class CorrectionIAService {
                     copie.getEtudiant().getPrenom() + " " + copie.getEtudiant().getNom(), Sujet.enonce(copie, question),
                     r.getTexteSoumis(), question.getPoints());
         }).toList();
+    }
+
+    // ------------------------------------------------------------------ C bis — V2.1 : mesure de l'IA
+
+    /** Écart au-delà duquel une proposition compte comme « écart important » : le quart du barème de la question. */
+    static final double PART_ECART_IMPORTANT = 0.25;
+
+    /**
+     * Compare, sur les propositions décidées, la note proposée à la note retenue (note actuelle de la réponse,
+     * révisions après publication comprises). Pour l'enseignant : savoir quand faire confiance à l'IA.
+     */
+    @Transactional(readOnly = true)
+    public MesureIAResponse mesurer(String email, Long evaluationId) {
+        Enseignant enseignant = evaluationService.enseignantConnecte(email);
+        List<ReponseOuverte> reponses = reponseOuverteRepository.propositionsDeLEnseignant(enseignant.getId(), evaluationId, null);
+        long enAttente = reponses.stream().filter(r -> r.getPropositionIA().getStatut() == StatutProposition.EN_ATTENTE).count();
+        List<ReponseOuverte> decidees = reponses.stream()
+                .filter(r -> r.getPropositionIA().getStatut() != StatutProposition.EN_ATTENTE && r.getNoteObtenue() != null)
+                .toList();
+        long acceptees = decidees.stream().filter(r -> Math.abs(ecart(r)) < 0.005).count();
+        long rejetees = decidees.stream().filter(r -> r.getPropositionIA().getStatut() == StatutProposition.REJETEE).count();
+        long importants = decidees.stream()
+                .filter(r -> Math.abs(ecart(r)) > PART_ECART_IMPORTANT * bareme(r) + 1e-9).count();
+
+        java.util.Map<Long, List<ReponseOuverte>> parQuestion = new java.util.LinkedHashMap<>();
+        decidees.forEach(r -> parQuestion.computeIfAbsent(r.getQuestion().getId(), k -> new java.util.ArrayList<>()).add(r));
+        List<MesureIAResponse.ParQuestion> questions = parQuestion.values().stream().map(liste -> {
+            ReponseOuverte premiere = liste.get(0);
+            Question question = (Question) Hibernate.unproxy(premiere.getQuestion());
+            Evaluation evaluation = premiere.getSoumission().getEvaluation();
+            return new MesureIAResponse.ParQuestion(question.getId(), evaluation.getId(), evaluation.getTitre(),
+                    question.getEnonce(), question.getPoints(), liste.size(),
+                    arrondi(moyenne(liste, true)), arrondi(moyenne(liste, false)));
+        }).toList();
+
+        boolean vide = decidees.isEmpty();
+        return new MesureIAResponse(decidees.size(), enAttente, acceptees, decidees.size() - acceptees, rejetees,
+                vide ? null : arrondi((double) acceptees / decidees.size()),
+                vide ? null : arrondi(moyenne(decidees, true)),
+                vide ? null : arrondi(moyenne(decidees, false)),
+                importants, questions);
+    }
+
+    /** Note proposée − note retenue : positif quand l'IA notait plus haut que l'enseignant. */
+    private static double ecart(ReponseOuverte r) {
+        return r.getPropositionIA().getNoteProposee() - r.getNoteObtenue();
+    }
+
+    private static double moyenne(List<ReponseOuverte> reponses, boolean absolu) {
+        return reponses.stream().mapToDouble(r -> absolu ? Math.abs(ecart(r)) : ecart(r)).average().orElse(0);
     }
 
     private PropositionIAResponse versResponse(ReponseOuverte r) {

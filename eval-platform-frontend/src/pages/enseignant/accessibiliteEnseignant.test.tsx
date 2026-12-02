@@ -22,6 +22,10 @@ vi.mock("@/lib/correctionsIA", async (original) => ({
   ...(await original<typeof import("@/lib/correctionsIA")>()),
   listerCorrectionsIA: vi.fn(),
   listerANoterAlaMain: vi.fn().mockResolvedValue([]),
+  mesurerIA: vi.fn().mockResolvedValue({
+    decidees: 0, enAttente: 1, accepteesTelles: 0, notesChangees: 0, rejetees: 0,
+    tauxAcceptation: null, ecartMoyen: null, biais: null, ecartsImportants: 0, questions: [],
+  }),
 }))
 
 const evaluation = (id: number, statut: EvaluationEnseignantApi["statut"], nbCopies: number): EvaluationEnseignantApi => ({

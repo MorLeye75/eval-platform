@@ -44,6 +44,14 @@ public class CorrectionIAController {
         return ResponseEntity.ok(correctionService.lister(authentication.getName(), evaluationId, statut));
     }
 
+    @Operation(summary = "Mesure de l'IA (V2.1)",
+            description = "Sur les propositions décidées : acceptées telles quelles, notes changées, écart moyen, biais, "
+                    + "écarts importants (plus du quart du barème), par question. Filtre facultatif : evaluationId.")
+    @GetMapping("/corrections-ia/mesure")
+    public ResponseEntity<MesureIAResponse> mesurer(@RequestParam(required = false) Long evaluationId, Authentication authentication) {
+        return ResponseEntity.ok(correctionService.mesurer(authentication.getName(), evaluationId));
+    }
+
     @Operation(summary = "Réponses à noter à la main", description = "Réponses ouvertes sans proposition IA, pas encore notées. Filtre facultatif : evaluationId.")
     @GetMapping("/corrections-manuelles")
     public ResponseEntity<List<ReponseANoterResponse>> aNoter(@RequestParam(required = false) Long evaluationId,

@@ -392,6 +392,14 @@ public class EvaluationService {
         Question question = construireSansParametres(q, ordre);
         String parametres = q.getParametres() == null || q.getParametres().isBlank() ? null : q.getParametres().trim();
         question.setParametres(parametres);
+        // V2.1 : grille de correction, pour les seules questions ouvertes (vide = absente)
+        String grille = q.getGrilleCorrection() == null || q.getGrilleCorrection().isBlank() ? null : q.getGrilleCorrection().trim();
+        if (grille != null) {
+            if (!(question instanceof QuestionOuverte ouverte)) {
+                throw new IllegalArgumentException("Question " + ordre + " : la grille de correction ne concerne que les questions ouvertes.");
+            }
+            ouverte.setGrilleCorrection(grille);
+        }
         return question;
     }
 
@@ -471,6 +479,9 @@ public class EvaluationService {
         }
         if (reelle instanceof QuestionQuiz quiz) {
             dto.setDureeQuestion(quiz.getDureeQuestion());
+        }
+        if (reelle instanceof QuestionOuverte ouverte) {
+            dto.setGrilleCorrection(ouverte.getGrilleCorrection());
         }
         if (reelle instanceof QuestionCode code) {
             dto.setCasTests(code.getCasTests().stream()

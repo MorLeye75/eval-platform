@@ -237,3 +237,31 @@ describe("V2 — sujet propre à chaque copie", () => {
     expect(brouillon.questions[0].parametres).toBe("a=1..3")
   })
 })
+
+describe("V2.1 — grille de correction d'une question ouverte", () => {
+  it("envoyée rognée pour une question ouverte, jamais pour un autre type ; vide = absente ; relue à l'édition", () => {
+    expect(versRequete(BROUILLON).questions[3]).not.toHaveProperty("grilleCorrection")
+
+    const avec = versRequete({
+      ...BROUILLON,
+      questions: [
+        { ...BROUILLON.questions[0], grilleCorrection: "ne doit pas partir" },
+        ...BROUILLON.questions.slice(1, 3),
+        { ...BROUILLON.questions[3], grilleCorrection: "  1 pt : définition.  " },
+      ],
+    })
+    expect(avec.questions[0]).not.toHaveProperty("grilleCorrection")
+    expect(avec.questions[3].grilleCorrection).toBe("1 pt : définition.")
+    expect(versRequete({ ...BROUILLON, questions: [{ ...BROUILLON.questions[3], grilleCorrection: "   " }] }).questions[0])
+      .not.toHaveProperty("grilleCorrection")
+
+    const evaluation = {
+      id: 3, titre: "T", description: null, dureeStandard: 30, dateOuverture: "2030-01-10T08:00:00",
+      dateFermeture: "2030-01-10T12:00:00", statut: "BROUILLON", resultatsPublies: false, version: 0, promotionIds: [1],
+      nbQuestions: 1, nbCopies: null, nbAttendus: null,
+      questions: [{ id: 1, type: "OUVERTE", enonce: "Expliquez", ordre: 1, points: 2, estChoixMultiple: null, dureeQuestion: null,
+        grilleCorrection: "1 pt : définition.", choix: [], casTests: [] }],
+    } as unknown as EvaluationEnseignantApi
+    expect(versBrouillon(evaluation).questions[0].grilleCorrection).toBe("1 pt : définition.")
+  })
+})

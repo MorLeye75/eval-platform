@@ -41,7 +41,8 @@ function questionVersRequete(q: QuestionLocal): QuestionRequete {
       })),
     }
   }
-  return base
+  // V2.1 : grille de correction des questions ouvertes, envoyée seulement si elle est renseignée
+  return { ...base, ...(q.grilleCorrection?.trim() ? { grilleCorrection: q.grilleCorrection.trim() } : {}) }
 }
 
 /** Corps du POST de création ou du PUT de modification. L'ordre des questions est leur position. */
@@ -87,7 +88,7 @@ function questionVersLocale(q: QuestionApi, index: number): QuestionLocal {
       })),
     }
   }
-  return base
+  return { ...base, ...(q.grilleCorrection ? { grilleCorrection: q.grilleCorrection } : {}) }
 }
 
 /**

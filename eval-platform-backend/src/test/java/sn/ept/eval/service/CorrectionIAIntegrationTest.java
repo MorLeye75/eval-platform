@@ -39,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -72,7 +73,7 @@ class CorrectionIAIntegrationTest {
     @BeforeEach
     void modeleParDefaut() {
         reset(correcteur, notificationService);
-        when(correcteur.proposer(anyString(), anyDouble(), anyString())).thenReturn(new Proposition(3.0, "Bonne réponse."));
+        when(correcteur.proposer(anyString(), nullable(String.class), anyDouble(), anyString())).thenReturn(new Proposition(3.0, "Bonne réponse."));
     }
 
     /** Une évaluation terminée (questions de 4 et 2 points) et une copie EN_CORRECTION avec ses deux réponses. */
@@ -206,7 +207,7 @@ class CorrectionIAIntegrationTest {
     @DisplayName("Note du modèle hors barème : ramenée dans [0 ; barème] et signalée ; réponse vide : 0 sans appel au modèle")
     void noteBorneeEtReponseVide() {
         Cas cas = copieAvecDeuxReponses(StatutEvaluation.TERMINEE, false);
-        when(correcteur.proposer(anyString(), anyDouble(), anyString())).thenReturn(new Proposition(99.0, "Parfait"));
+        when(correcteur.proposer(anyString(), nullable(String.class), anyDouble(), anyString())).thenReturn(new Proposition(99.0, "Parfait"));
         jdbcTemplate.update("update reponses_ouvertes set texte_soumis = '   ' where id = ?", cas.reponseIds().get(1));
 
         correctionIAService.proposer(cas.reponseIds().get(0));
@@ -217,14 +218,14 @@ class CorrectionIAIntegrationTest {
         assertThat(bornee.getJustification()).startsWith("Note corrigée");
         PropositionIA vide = proposition(cas.reponseIds().get(1));
         assertThat(vide.getNoteProposee()).isZero();
-        verify(correcteur, times(1)).proposer(anyString(), anyDouble(), anyString());
+        verify(correcteur, times(1)).proposer(anyString(), nullable(String.class), anyDouble(), anyString());
     }
 
     @Test
     @DisplayName("Modèle indisponible : aucune proposition, rien ne casse ; la note manuelle prend le relais")
     void modeleIndisponible_noteManuelle() throws Exception {
         Cas cas = copieAvecDeuxReponses(StatutEvaluation.TERMINEE, false);
-        when(correcteur.proposer(anyString(), anyDouble(), anyString()))
+        when(correcteur.proposer(anyString(), nullable(String.class), anyDouble(), anyString()))
                 .thenThrow(new CorrecteurIAIndisponibleException("délai dépassé", null));
         String prof = bearer("prof@ept.sn", "prof123");
 
@@ -306,7 +307,7 @@ class CorrectionIAIntegrationTest {
         Long premiere = propositionDe(reponseId);
         correctionIAService.proposer(reponseId);
 
-        verify(correcteur, times(1)).proposer(anyString(), anyDouble(), anyString());
+        verify(correcteur, times(1)).proposer(anyString(), nullable(String.class), anyDouble(), anyString());
         assertThat(premiere).isNotNull();
         assertThat(propositionDe(reponseId)).isEqualTo(premiere); // la proposition n'a pas été remplacée
         // une seule ligne créée par les deux appels (les autres tests de la classe partagent la base : on compare à l'état d'avant)
@@ -366,6 +367,49 @@ class CorrectionIAIntegrationTest {
                 .andExpect(status().isConflict());
 
         assertThat(jdbcTemplate.queryForObject("select note_obtenue from reponses_etudiant where id = ?", Double.class, reponseId)).isEqualTo(3.0);
+    }
+
+    @Test
+    @DisplayName("V2.1 — Mesure de l'IA : acceptées telles quelles, notes changées, écart moyen, biais et écarts importants, par question")
+    void mesureDeLIA() throws Exception {
+        Cas cas = copieAvecDeuxReponses(StatutEvaluation.TERMINEE, false);
+        String prof = bearer("prof@ept.sn", "prof123");
+        String mesure = "/enseignant/corrections-ia/mesure?evaluationId=" + cas.evaluationId();
+
+        correctionIAService.proposer(cas.reponseIds().get(0)); // 3 / 4
+        correctionIAService.proposer(cas.reponseIds().get(1)); // 3 ramené à 2 / 2
+        mockMvc.perform(get(mesure).header("Authorization", prof))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decidees").value(0))
+                .andExpect(jsonPath("$.enAttente").value(2))
+                .andExpect(jsonPath("$.ecartMoyen").doesNotExist());
+
+        // 1re acceptée telle quelle (écart 0), 2e rejetée avec 1 au lieu de 2 (écart +1, soit 50 % du barème)
+        mockMvc.perform(put("/enseignant/corrections-ia/" + propositionDe(cas.reponseIds().get(0)) + "/valider").header("Authorization", prof))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/enseignant/corrections-ia/" + propositionDe(cas.reponseIds().get(1)) + "/rejeter").header("Authorization", prof)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"note\":1}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get(mesure).header("Authorization", prof))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decidees").value(2))
+                .andExpect(jsonPath("$.enAttente").value(0))
+                .andExpect(jsonPath("$.accepteesTelles").value(1))
+                .andExpect(jsonPath("$.notesChangees").value(1))
+                .andExpect(jsonPath("$.rejetees").value(1))
+                .andExpect(jsonPath("$.tauxAcceptation").value(0.5))
+                .andExpect(jsonPath("$.ecartMoyen").value(0.5))
+                .andExpect(jsonPath("$.biais").value(0.5))
+                .andExpect(jsonPath("$.ecartsImportants").value(1))
+                .andExpect(jsonPath("$.questions.length()").value(2))
+                .andExpect(jsonPath("$.questions[1].enonce").value("Citez deux avantages du découplage"))
+                .andExpect(jsonPath("$.questions[1].ecartMoyen").value(1.0))
+                .andExpect(jsonPath("$.questions[1].biais").value(1.0));
+
+        // Un étudiant n'y a pas accès
+        mockMvc.perform(get(mesure).header("Authorization", bearer(nouvelEtudiant(), "motDePasse")))
+                .andExpect(status().isForbidden());
     }
 
     // ---------------------------------------------------------------- outils

@@ -19,6 +19,7 @@ import {
 import { CLE_EVALUATIONS_ENSEIGNANT, mesEvaluationsEnseignant } from "@/lib/evaluationsEnseignant"
 import { messageErreur } from "@/lib/passation"
 import NotesManuelles from "./NotesManuelles"
+import MesureIA from "./MesureIA"
 
 // ============================================================
 // Validation des corrections IA (DS-08). L'IA propose une note par réponse ouverte ; la note retenue est
@@ -141,6 +142,9 @@ export default function ValidationIA() {
           <Sparkles className="size-4" /> Générer les propositions
         </Button>
       </div>
+
+      {/* V2.1 : fiabilité de l'IA sur les décisions déjà prises */}
+      <MesureIA evaluations={(evaluations.data ?? []).map((e) => ({ id: e.id, titre: e.titre }))} />
 
       {enCours > 0 && (
         <p role="status" className="text-sm text-muted-foreground">

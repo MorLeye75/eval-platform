@@ -145,6 +145,7 @@ Si le schéma et les entités divergent, l'application ne démarre pas et Hibern
 | `V20__parametres_systeme.sql` | V2 : paramètres modifiables par l'administrateur et historique des changements |
 | `V21__anti_triche_v2.sql` | V2 : type des alertes, session de passation unique, plein écran exigé |
 | `V22__sujets_personnalises.sql` | V2 : mélange des questions et des choix, tirage, paramètres des questions, graine du sujet de chaque copie |
+| `V23__grille_correction.sql` | V2.1 : grille de correction des questions ouvertes, transmise au modèle d'IA |
 
 ## API
 
@@ -182,6 +183,7 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | DELETE | `/enseignant/evaluations/{id}/resultats/programmation` | enseignant (propriétaire) | annule la publication programmée ; 409 si rien n'est programmé (DS-07) |
 | POST | `/enseignant/evaluations/{id}/corrections-ia/generer` | enseignant (propriétaire) | lance la génération (asynchrone, 202) des propositions IA des questions ouvertes d'une évaluation terminée (DS-08) |
 | GET | `/enseignant/corrections-ia` | enseignant | propositions de l'IA (filtres `evaluationId`, `statut`) et nombre de réponses encore sans proposition (DS-08) |
+| GET | `/enseignant/corrections-ia/mesure` | enseignant | V2.1 : mesure de l'IA sur les propositions décidées (filtre `evaluationId`) : acceptées telles quelles, notes changées, écart moyen, biais, écarts de plus du quart du barème, par question |
 | PUT | `/enseignant/corrections-ia/{id}/valider` | enseignant (propriétaire) | retient la note de l'IA, ou `{ note }` ; si c'est la dernière note de la copie, elle passe EVALUE (DS-08) |
 | PUT | `/enseignant/corrections-ia/{id}/rejeter` | enseignant (propriétaire) | rejette ; `{ note }` obligatoire (DS-08) |
 | GET | `/enseignant/corrections-manuelles` | enseignant | réponses ouvertes sans proposition IA et pas encore notées, à noter à la main (filtre `evaluationId`) ; même critère que `enCours` (DS-08) |
@@ -298,6 +300,12 @@ et DS-07 (publication des résultats), dans [`docs/diagrammes-sequence`](../docs
   noter à la main. Valider, rejeter et noter à la main verrouillent la copie (`FOR UPDATE`) : la dernière note pose
   `noteFinale`, passe la copie EVALUE et appelle `NotificationService.resultatPublie(copie)` (sans effet si les résultats ne
   sont pas publiés, jamais en double). 409 `CORRECTION_NON_MODIFIABLE` si la copie n'est plus en correction ou la proposition déjà traitée.
+- **Grille de correction (V2.1)** : facultative, sur les seules questions ouvertes (400 sur un autre type), 5000 caractères
+  au plus. Elle part au modèle dans son propre bloc délimité, avec les valeurs de la copie si la question a des paramètres
+  (`{{a+b}}`, vérifiés à l'enregistrement comme l'énoncé). Elle n'est jamais servie à l'étudiant.
+- **Mesure de l'IA (V2.1)** : la note retenue (note actuelle de la réponse, révisions comprises) est comparée à la note
+  proposée. Une question dont l'écart moyen dépasse le quart du barème est signalée à l'enseignant, avec le conseil de
+  préciser sa grille.
 - **Administration (DS-16)** : un compte n'est jamais supprimé (copies, évaluations et notifications y sont rattachées), il est
   désactivé ; `AuthTokenFilter` relit le compte à chaque requête, donc les jetons d'un compte désactivé sont refusés aussitôt.
   Mots de passe provisoires : `SecureRandom`, 12 caractères sans ambiguïté, renvoyés une seule fois, stockés hachés, jamais

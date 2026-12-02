@@ -37,6 +37,8 @@ export interface QuestionApi {
   penalite?: number | null
   /** V2 : paramètres tirés pour chaque copie (« a=2..9; b=1..5 »), ou null. */
   parametres?: string | null
+  /** V2.1 : questions ouvertes, critères de correction transmis à l'IA (jamais montrés aux étudiants), ou null. */
+  grilleCorrection?: string | null
   choix: ChoixApi[]
   casTests: CasTestApi[]
 }
@@ -85,6 +87,8 @@ export interface QuestionRequete {
   penalite?: number
   /** V2 : paramètres tirés pour chaque copie (« a=2..9; b=1..5 »). */
   parametres?: string
+  /** V2.1 : questions ouvertes uniquement. */
+  grilleCorrection?: string
   choix?: ChoixApi[]
   casTests?: CasTestApi[]
 }

@@ -52,4 +52,28 @@ describe("constructeur de questions : champs nommés pour les lecteurs d'écran"
     expect(screen.getByLabelText("Points de la question 2")).toBeTruthy()
     expect(screen.queryByLabelText("Pénalité si mauvaise réponse, question 2")).toBeNull()
   })
+
+  it("V2.1 — une question ouverte a un champ « grille de correction » pour l'IA, un QCM n'en a pas", () => {
+    sessionStorage.setItem(CLE_BROUILLON_EVALUATION, JSON.stringify({
+      evaluationId: null,
+      infos: { titre: "Réseaux", description: "Mixte", duree: 60, dateOuverture: "2030-01-10T08:00", dateFermeture: "2030-01-10T18:00", statut: "BROUILLON", promotionIds: [1] },
+      questions: [
+        { localId: 1, type: "OUVERTE", enonce: "Expliquez TCP", points: 4 },
+        { localId: 2, type: "QCM", enonce: "Pile ?", points: 2, estChoixMultiple: false,
+          choix: [{ id: 1, texte: "LIFO", estCorrect: true }, { id: 2, texte: "FIFO", estCorrect: false }] },
+      ],
+    }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter><BuilderQuestions /></MemoryRouter></QueryClientProvider>)
+    if (!screen.queryByLabelText("Énoncé de la question 1")) fireEvent.click(screen.getByText("Expliquez TCP"))
+
+    const grille = screen.getByLabelText("Grille de correction de la question 1") as HTMLTextAreaElement
+    fireEvent.change(grille, { target: { value: "2 pts : connexion. 2 pts : fiabilité." } })
+    expect((screen.getByLabelText("Grille de correction de la question 1") as HTMLTextAreaElement).value)
+      .toBe("2 pts : connexion. 2 pts : fiabilité.")
+    expect(screen.getByText(/jamais montrée aux étudiants/)).toBeTruthy()
+
+    fireEvent.click(screen.getByText("Pile ?"))
+    expect(screen.queryByLabelText("Grille de correction de la question 2")).toBeNull()
+  })
 })
