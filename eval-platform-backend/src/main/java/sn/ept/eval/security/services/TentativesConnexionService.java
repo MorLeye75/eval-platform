@@ -2,10 +2,13 @@ package sn.ept.eval.security.services;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sn.ept.eval.exception.TropDeTentativesException;
+import sn.ept.eval.model.enums.ParametreModifiable;
+import sn.ept.eval.service.Reglages;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -36,20 +39,42 @@ public class TentativesConnexionService {
     private static final Logger log = LoggerFactory.getLogger(TentativesConnexionService.class);
 
     private final Clock clock;
-    private final Duration fenetre;
-    private final Duration dureeBlocage;
+    private final Reglages reglages;
     private final Compteurs parCouple;
 
-    public TentativesConnexionService(Clock clock,
-                                      @Value("${securite.login.max-echecs:5}") int maxEchecs,
-                                      @Value("${securite.login.fenetre-minutes:15}") long fenetreMinutes,
-                                      @Value("${securite.login.duree-blocage-minutes:15}") long dureeBlocageMinutes,
+    /**
+     * V2 : seuil, fenêtre et durée du blocage sont relus à chaque essai, l'administrateur peut les changer à chaud. Les
+     * valeurs par défaut restent les propriétés {@code securite.login.*} (lues par {@link sn.ept.eval.service.ParametresSystemeService}).
+     */
+    @Autowired
+    public TentativesConnexionService(Clock clock, Reglages reglages,
                                       @Value("${securite.login.max-compteurs:10000}") int maxCompteurs) {
         this.clock = clock;
-        this.fenetre = Duration.ofMinutes(fenetreMinutes);
-        this.dureeBlocage = Duration.ofMinutes(dureeBlocageMinutes);
-        this.parCouple = new Compteurs("couple", maxEchecs, maxCompteurs,
+        this.reglages = reglages;
+        this.parCouple = new Compteurs("couple", maxCompteurs,
                 "Trop de tentatives de connexion échouées. Réessayez dans %d minute(s).");
+    }
+
+    /** Valeurs fixes (tests unitaires). */
+    public TentativesConnexionService(Clock clock, int maxEchecs, long fenetreMinutes, long dureeBlocageMinutes, int maxCompteurs) {
+        this(clock, p -> switch (p) {
+            case CONNEXION_MAX_ECHECS -> maxEchecs;
+            case CONNEXION_FENETRE_MINUTES -> (int) fenetreMinutes;
+            case CONNEXION_DUREE_BLOCAGE_MINUTES -> (int) dureeBlocageMinutes;
+            default -> p.defautCode();
+        }, maxCompteurs);
+    }
+
+    private Duration fenetre() {
+        return Duration.ofMinutes(reglages.valeur(ParametreModifiable.CONNEXION_FENETRE_MINUTES));
+    }
+
+    private Duration dureeBlocage() {
+        return Duration.ofMinutes(reglages.valeur(ParametreModifiable.CONNEXION_DUREE_BLOCAGE_MINUTES));
+    }
+
+    private int seuil() {
+        return reglages.valeur(ParametreModifiable.CONNEXION_MAX_ECHECS);
     }
 
     private static String couple(String email, String ip) {
@@ -91,14 +116,12 @@ public class TentativesConnexionService {
     /** Compteurs d'échecs pour un type de clé, avec seuil de blocage et nombre d'entrées borné. */
     private final class Compteurs {
         private final String nom;
-        private final int seuil;
         private final int maxEntrees;
         private final String message;
         private final Map<String, Tentatives> tentatives = new ConcurrentHashMap<>();
 
-        private Compteurs(String nom, int seuil, int maxEntrees, String message) {
+        private Compteurs(String nom, int maxEntrees, String message) {
             this.nom = nom;
-            this.seuil = seuil;
             this.maxEntrees = maxEntrees;
             this.message = message;
         }
@@ -117,6 +140,9 @@ public class TentativesConnexionService {
             if (!tentatives.containsKey(cle) && tentatives.size() >= maxEntrees) {
                 faireDeLaPlace(maintenant);
             }
+            Duration fenetre = fenetre();
+            Duration dureeBlocage = dureeBlocage();
+            int seuil = seuil();
             tentatives.compute(cle, (k, t) -> {
                 if (t != null && t.bloqueJusqua != null && maintenant.isBefore(t.bloqueJusqua)) {
                     // Levée dans compute : l'entrée reste telle quelle
@@ -146,6 +172,7 @@ public class TentativesConnexionService {
         }
 
         void purger(Instant maintenant) {
+            Duration fenetre = fenetre();
             tentatives.entrySet().removeIf(e -> {
                 Tentatives t = e.getValue();
                 Instant expiration = t.bloqueJusqua != null ? t.bloqueJusqua : t.debutFenetre.plus(fenetre);

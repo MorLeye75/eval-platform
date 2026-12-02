@@ -10,6 +10,18 @@ public record ConfigurationSystemeResponse(List<Section> sections) {
 
     public record Section(String titre, List<Parametre> parametres) {}
 
-    /** {@code source} : {@code CODE} (valeur fixée dans le code) ou {@code DEPLOIEMENT} (propriété ou variable d'environnement). */
-    public record Parametre(String libelle, String valeur, String source) {}
+    /**
+     * {@code source} : {@code CODE} (valeur fixée dans le code), {@code DEPLOIEMENT} (propriété ou variable
+     * d'environnement) ou {@code ADMIN} (V2 : valeur choisie par un administrateur). Un paramètre {@code modifiable} a
+     * une {@code cle}, sa valeur brute {@code nombre} et ses bornes {@code min} / {@code max} ; les autres ont ces
+     * champs à null.
+     */
+    public record Parametre(String libelle, String valeur, String source, boolean modifiable, String cle, Integer nombre,
+                            Integer min, Integer max, String unite) {
+
+        /** Paramètre en lecture seule. */
+        public Parametre(String libelle, String valeur, String source) {
+            this(libelle, valeur, source, false, null, null, null, null, null);
+        }
+    }
 }

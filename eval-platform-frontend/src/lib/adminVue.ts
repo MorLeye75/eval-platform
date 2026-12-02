@@ -88,13 +88,47 @@ export function pourcent(valeur: number | null) {
 
 // ---------------------------------------------------------------- configuration en vigueur (DS-18, section D)
 
-export interface ParametreApi { libelle: string; valeur: string; source: "CODE" | "DEPLOIEMENT" | string }
+/** Un paramètre modifiable (V2) a une clé, sa valeur brute et ses bornes ; les autres ont ces champs à null. */
+export interface ParametreApi {
+  libelle: string
+  valeur: string
+  source: "CODE" | "DEPLOIEMENT" | "ADMIN" | string
+  modifiable?: boolean
+  cle?: string | null
+  nombre?: number | null
+  min?: number | null
+  max?: number | null
+  unite?: string | null
+}
 export interface SectionConfigurationApi { titre: string; parametres: ParametreApi[] }
 
 export const CLE_CONFIGURATION = ["admin-configuration"] as const
+export const CLE_HISTORIQUE_PARAMETRES = ["admin-historique-parametres"] as const
 
-/** Ce que le serveur applique réellement, en lecture seule ; jamais de secret. */
+/** Ce que le serveur applique réellement ; jamais de secret. */
 export async function configurationSysteme() {
   const { data } = await api.get<{ sections: SectionConfigurationApi[] }>("/admin/configuration")
+  return data
+}
+
+/** V2 : nouvelle valeur d'un paramètre, avec le motif (obligatoire, gardé dans l'historique). */
+export async function modifierParametre(cle: string, valeur: number, motif: string) {
+  const { data } = await api.put<ParametreApi>(`/admin/configuration/parametres/${cle}`, { valeur, motif })
+  return data
+}
+
+export interface ChangementParametreApi {
+  cle: string
+  libelle: string
+  ancienneValeur: number
+  nouvelleValeur: number
+  motif: string
+  auteur: string
+  modifieLe: string
+}
+
+export async function historiqueParametres(page = 0) {
+  const { data } = await api.get<{ content: ChangementParametreApi[]; page: number; totalPages: number; totalElements: number }>(
+    "/admin/configuration/historique", { params: { page } })
   return data
 }

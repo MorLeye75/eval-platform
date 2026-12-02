@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.model.enums.ParametreModifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.ept.eval.dto.evaluation.StatistiquesEvaluationResponse;
@@ -31,16 +32,18 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class StatistiquesEvaluationService {
 
-    public static final double SEUIL_REUSSITE_SUR_20 = 10.0;
     static final int NB_TRANCHES = 10;
 
     private final EvaluationService evaluationService;
+    private final Reglages reglages;
     private final SoumissionRepository soumissionRepository;
     private final ReponseEtudiantRepository reponseRepository;
     private final EtudiantRepository etudiantRepository;
 
     public StatistiquesEvaluationService(EvaluationService evaluationService, SoumissionRepository soumissionRepository,
-                                         ReponseEtudiantRepository reponseRepository, EtudiantRepository etudiantRepository) {
+                                         ReponseEtudiantRepository reponseRepository, EtudiantRepository etudiantRepository,
+                                         Reglages reglages) {
+        this.reglages = reglages;
         this.evaluationService = evaluationService;
         this.soumissionRepository = soumissionRepository;
         this.reponseRepository = reponseRepository;
@@ -87,8 +90,13 @@ public class StatistiquesEvaluationService {
                 nbNotees == 0 ? null : arrondi(notesSur20.stream().min(Double::compare).orElseThrow()),
                 nbNotees == 0 ? null : arrondi(notesSur20.stream().max(Double::compare).orElseThrow()),
                 nbNotees < 2 ? null : arrondi(ecartType(notesSur20)),
-                nbNotees == 0 ? null : arrondi(100.0 * notesSur20.stream().filter(n -> n >= SEUIL_REUSSITE_SUR_20).count() / nbNotees),
+                nbNotees == 0 ? null : arrondi(100.0 * notesSur20.stream().filter(n -> n >= seuilReussiteSur20()).count() / nbNotees),
                 distribution(notesSur20), parQuestion);
+    }
+
+    /** Seuil de réussite sur 20 (10 par défaut ; V2 : modifiable par l'administrateur). */
+    public double seuilReussiteSur20() {
+        return reglages.valeur(ParametreModifiable.SEUIL_REUSSITE_SUR_20);
     }
 
     /** Avant l'ouverture, aucune copie n'est possible : il n'y a rien à compter ni à exporter. */

@@ -63,6 +63,7 @@ class PublicationResultatsServiceTest {
         org.mockito.Mockito.lenient().when(evaluationService.enseignantConnecte("prof@ept.sn")).thenReturn(prof);
         org.mockito.Mockito.lenient().when(evaluationService.evaluationDeLEnseignant(10L, prof)).thenReturn(evaluation);
         org.mockito.Mockito.lenient().when(tempsEpreuveService.maintenant()).thenReturn(MAINTENANT);
+        org.mockito.Mockito.lenient().when(tempsEpreuveService.margeToleranceMinutes()).thenReturn(TempsEpreuveService.MARGE_TOLERANCE_MINUTES);
     }
 
     @Test

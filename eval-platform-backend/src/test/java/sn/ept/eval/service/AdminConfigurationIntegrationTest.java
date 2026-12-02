@@ -35,7 +35,7 @@ class AdminConfigurationIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat((List<String>) JsonPath.read(corps, "$.sections[*].titre"))
-                .containsExactly("Passation", "Notation", "Sécurité des comptes", "Correction", "Administration");
+                .containsExactly("Passation", "Anti-triche", "Notation", "Sécurité des comptes", "Correction", "Administration");
         // valeurs du code : même source que les services qui les appliquent
         assertThat(valeur(corps, "Marge de tolérance après la fermeture")).isEqualTo(TempsEpreuveService.MARGE_TOLERANCE_MINUTES + " min");
         assertThat(valeur(corps, "Seuil de réussite")).isEqualTo("10 / 20");

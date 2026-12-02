@@ -71,7 +71,7 @@ public class PublicationResultatsService {
         if (tempsEpreuveService.maintenant().isBefore(finDeLaMarge(evaluation))) {
             throw new EvaluationNonModifiableException(
                     "Des étudiants peuvent encore rendre leur copie : réessayez après la marge de tolérance de "
-                            + TempsEpreuveService.MARGE_TOLERANCE_MINUTES + " minutes suivant la fermeture.");
+                            + tempsEpreuveService.margeToleranceMinutes() + " minutes suivant la fermeture.");
         }
 
         return basculer(evaluationId).orElseThrow(this::dejaPublies);
@@ -96,8 +96,8 @@ public class PublicationResultatsService {
         return java.util.Optional.of(new ResultatsPublicationResponse(evaluationId, true, total, notees, total - notees));
     }
 
-    private static LocalDateTime finDeLaMarge(Evaluation evaluation) {
-        return evaluation.getDateFermeture().plusMinutes(TempsEpreuveService.MARGE_TOLERANCE_MINUTES);
+    private LocalDateTime finDeLaMarge(Evaluation evaluation) {
+        return evaluation.getDateFermeture().plusMinutes(tempsEpreuveService.margeToleranceMinutes());
     }
 
     // ------------------------------------------------------------------ publication différée (DS-07)

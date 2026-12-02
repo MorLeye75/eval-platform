@@ -1,20 +1,37 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { AxiosError, type AxiosResponse } from "axios"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { configurationSysteme } from "@/lib/adminVue"
+import { configurationSysteme, historiqueParametres, modifierParametre } from "@/lib/adminVue"
 import ParametresSysteme from "./ParametresSysteme"
 
 vi.mock("@/lib/adminVue", async (original) => ({
   ...(await original<typeof import("@/lib/adminVue")>()),
   configurationSysteme: vi.fn(),
+  historiqueParametres: vi.fn(),
+  modifierParametre: vi.fn(),
 }))
 
+const ECHECS = {
+  libelle: "Échecs de connexion avant blocage", valeur: "5", source: "DEPLOIEMENT", modifiable: true,
+  cle: "CONNEXION_MAX_ECHECS", nombre: 5, min: 3, max: 20, unite: "",
+}
 const CONFIG = {
   sections: [
-    { titre: "Passation", parametres: [{ libelle: "Marge de tolérance après la fermeture", valeur: "2 min", source: "CODE" }] },
-    { titre: "Sécurité des comptes", parametres: [{ libelle: "Échecs de connexion avant blocage", valeur: "5", source: "DEPLOIEMENT" }] },
+    { titre: "Passation", parametres: [{ libelle: "Marge de tolérance après la fermeture", valeur: "2 min", source: "CODE", modifiable: true,
+      cle: "MARGE_TOLERANCE_MINUTES", nombre: 2, min: 0, max: 10, unite: "min" }] },
+    { titre: "Sécurité des comptes", parametres: [
+      { libelle: "Durée de validité d'une session", valeur: "24 h", source: "DEPLOIEMENT", modifiable: false, cle: null, nombre: null, min: null, max: null, unite: null },
+      ECHECS,
+    ] },
   ],
+}
+const HISTORIQUE_VIDE = { content: [], page: 0, totalPages: 0, totalElements: 0 }
+
+function erreurHttp(status: number, detail: string) {
+  const response = { status, data: { detail }, statusText: "", headers: {}, config: {} } as unknown as AxiosResponse
+  return new AxiosError("Erreur HTTP", "ERR_BAD_REQUEST", undefined, undefined, response)
 }
 
 function afficher() {
@@ -22,8 +39,15 @@ function afficher() {
   render(<QueryClientProvider client={client}><ParametresSysteme /></QueryClientProvider>)
 }
 
-describe("paramètres système : configuration en vigueur (DS-18)", () => {
-  beforeEach(() => { vi.mocked(configurationSysteme).mockResolvedValue(CONFIG) })
+function ligne(libelle: string) {
+  return screen.getByText(libelle).closest("div[data-parametre]") as HTMLElement
+}
+
+describe("paramètres système (DS-18, V2 : modifiables avec historique)", () => {
+  beforeEach(() => {
+    vi.mocked(configurationSysteme).mockResolvedValue(CONFIG)
+    vi.mocked(historiqueParametres).mockResolvedValue(HISTORIQUE_VIDE)
+  })
   afterEach(() => { cleanup(); vi.clearAllMocks() })
 
   it("affiche les valeurs du serveur par section, avec leur source", async () => {
@@ -32,19 +56,74 @@ describe("paramètres système : configuration en vigueur (DS-18)", () => {
     expect(within(passation).getByText("Marge de tolérance après la fermeture")).toBeTruthy()
     expect(within(passation).getByText("2 min")).toBeTruthy()
     expect(within(passation).getByText("Fixé dans le code")).toBeTruthy()
-    expect(screen.getByText("Configuration du déploiement")).toBeTruthy()
-    expect(screen.getByText("Échecs de connexion avant blocage")).toBeTruthy()
+    expect(screen.getAllByText("Configuration du déploiement").length).toBe(2)
   })
 
-  it("lecture seule : aucun interrupteur, aucun champ, aucun bouton d'enregistrement ; plus de valeurs inventées", async () => {
+  it("seuls les paramètres modifiables ont un bouton « Modifier » ; le reste est en lecture seule", async () => {
     afficher()
     await screen.findByText("Passation")
-    expect(screen.queryByRole("switch")).toBeNull()
-    expect(screen.queryByRole("textbox")).toBeNull()
-    expect(screen.queryByRole("button", { name: /Enregistrer/ })).toBeNull()
-    expect(screen.queryByText(/Aperçu/)).toBeNull()
-    expect(screen.queryByText(/Sauvegarde automatique/)).toBeNull() // réglage de l'ancien écran factice
-    expect(screen.getByText(/Cette page ne modifie rien/)).toBeTruthy()
+    expect(within(ligne("Échecs de connexion avant blocage")).getByRole("button", { name: /Modifier/ })).toBeTruthy()
+    expect(within(ligne("Durée de validité d'une session")).queryByRole("button")).toBeNull()
+  })
+
+  it("modifier : nouvelle valeur et motif envoyés, configuration et historique relus", async () => {
+    vi.mocked(modifierParametre).mockResolvedValue({ ...ECHECS, valeur: "3", nombre: 3, source: "ADMIN" })
+    afficher()
+    await screen.findByText("Passation")
+    const l = ligne("Échecs de connexion avant blocage")
+    fireEvent.click(within(l).getByRole("button", { name: /Modifier/ }))
+    fireEvent.change(within(l).getByLabelText("Nouvelle valeur"), { target: { value: "3" } })
+    fireEvent.change(within(l).getByLabelText("Motif du changement"), { target: { value: "Examen national" } })
+    fireEvent.click(within(l).getByRole("button", { name: "Enregistrer" }))
+
+    await waitFor(() => expect(modifierParametre).toHaveBeenCalledWith("CONNEXION_MAX_ECHECS", 3, "Examen national"))
+    await waitFor(() => expect(configurationSysteme).toHaveBeenCalledTimes(2))
+    expect(historiqueParametres).toHaveBeenCalledTimes(2)
+  })
+
+  it("contrôles avant envoi : hors bornes ou sans motif, rien n'est envoyé et la raison est dite", async () => {
+    afficher()
+    await screen.findByText("Passation")
+    const l = ligne("Échecs de connexion avant blocage")
+    fireEvent.click(within(l).getByRole("button", { name: /Modifier/ }))
+    fireEvent.change(within(l).getByLabelText("Nouvelle valeur"), { target: { value: "25" } })
+    fireEvent.change(within(l).getByLabelText("Motif du changement"), { target: { value: "Essai" } })
+    fireEvent.click(within(l).getByRole("button", { name: "Enregistrer" }))
+    expect(within(l).getByText("Valeur entre 3 et 20.")).toBeTruthy()
+
+    fireEvent.change(within(l).getByLabelText("Nouvelle valeur"), { target: { value: "4" } })
+    fireEvent.change(within(l).getByLabelText("Motif du changement"), { target: { value: "  " } })
+    fireEvent.click(within(l).getByRole("button", { name: "Enregistrer" }))
+    expect(within(l).getByText("Le motif est obligatoire.")).toBeTruthy()
+    expect(modifierParametre).not.toHaveBeenCalled()
+  })
+
+  it("refus du serveur : son message est affiché", async () => {
+    vi.mocked(modifierParametre).mockRejectedValue(erreurHttp(400, "La valeur est déjà 5."))
+    afficher()
+    await screen.findByText("Passation")
+    const l = ligne("Échecs de connexion avant blocage")
+    fireEvent.click(within(l).getByRole("button", { name: /Modifier/ }))
+    fireEvent.change(within(l).getByLabelText("Nouvelle valeur"), { target: { value: "6" } })
+    fireEvent.change(within(l).getByLabelText("Motif du changement"), { target: { value: "Essai" } })
+    fireEvent.click(within(l).getByRole("button", { name: "Enregistrer" }))
+    expect(await within(l).findByText("La valeur est déjà 5.")).toBeTruthy()
+  })
+
+  it("historique : ancienne → nouvelle valeur, motif et auteur ; message s'il est vide", async () => {
+    vi.mocked(historiqueParametres).mockResolvedValue({ content: [{ cle: "CONNEXION_MAX_ECHECS", libelle: "Échecs de connexion avant blocage",
+      ancienneValeur: 5, nouvelleValeur: 3, motif: "Examen national", auteur: "Admin Directeur", modifieLe: "2026-12-02T09:30:00" }],
+      page: 0, totalPages: 1, totalElements: 1 })
+    afficher()
+    const historique = await screen.findByRole("list", { name: "Historique des changements" })
+    expect(within(historique).getByText(/5 → 3/)).toBeTruthy()
+    expect(within(historique).getByText(/Examen national/)).toBeTruthy()
+    expect(within(historique).getByText(/Admin Directeur/)).toBeTruthy()
+  })
+
+  it("historique vide : message clair", async () => {
+    afficher()
+    expect(await screen.findByText("Aucun changement pour l'instant.")).toBeTruthy()
   })
 
   it("chargement impossible : message et nouvel essai", async () => {

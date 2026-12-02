@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.model.enums.ParametreModifiable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,13 +53,15 @@ public class AdminVueEnsembleService {
     private final AlerteAntiTricheRepository alerteRepository;
     private final PromotionRepository promotionRepository;
     private final Clock clock;
+    private final Reglages reglages;
     private final String fournisseurIA;
 
     public AdminVueEnsembleService(EtudiantRepository etudiantRepository, EnseignantRepository enseignantRepository,
                                    AdministrateurRepository administrateurRepository, EvaluationRepository evaluationRepository,
                                    SoumissionRepository soumissionRepository, AlerteAntiTricheRepository alerteRepository,
                                    PromotionRepository promotionRepository, Clock clock,
-                                   @Value("${correction.ia.fournisseur:simule}") String fournisseurIA) {
+                                   @Value("${correction.ia.fournisseur:simule}") String fournisseurIA, Reglages reglages) {
+        this.reglages = reglages;
         this.etudiantRepository = etudiantRepository;
         this.enseignantRepository = enseignantRepository;
         this.administrateurRepository = administrateurRepository;
@@ -136,10 +139,10 @@ public class AdminVueEnsembleService {
         return notes.isEmpty() ? null : StatistiquesEvaluationService.arrondi(StatistiquesEvaluationService.moyenne(notes));
     }
 
-    private static Double tauxReussite(List<Double> notes) {
+    private Double tauxReussite(List<Double> notes) {
         if (notes.isEmpty()) return null;
-        return StatistiquesEvaluationService.arrondi(
-                100.0 * notes.stream().filter(n -> n >= StatistiquesEvaluationService.SEUIL_REUSSITE_SUR_20).count() / notes.size());
+        int seuil = reglages.valeur(ParametreModifiable.SEUIL_REUSSITE_SUR_20);
+        return StatistiquesEvaluationService.arrondi(100.0 * notes.stream().filter(n -> n >= seuil).count() / notes.size());
     }
 
     private static Map<Long, Long> parEvaluation(List<NbParEvaluation> lignes) {

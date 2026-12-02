@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.model.enums.ParametreModifiable;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,22 +23,23 @@ import java.util.stream.Collectors;
  * - bonnes réponses des QCM seulement après la fermeture + 2 min (plus personne ne compose) ;
  * - cas de test masqués : verdict et temps seulement ;
  * - proposition de l'IA jamais renvoyée ;
- * - moyenne de la promotion seulement à partir de 5 copies notées.
+ * - moyenne de la promotion seulement à partir de 5 copies notées (V2 : nombre modifiable par l'administrateur).
  */
 @Service
 @Transactional(readOnly = true)
 public class ResultatsService {
 
     /** En dessous, quelques étudiants qui comparent leurs notes retrouveraient celle d'un autre. */
-    static final int COPIES_MIN_MOYENNE = 5;
 
     private final SoumissionAccesService soumissionAccesService;
     private final SoumissionRepository soumissionRepository;
     private final QuestionRepository questionRepository;
     private final TempsEpreuveService tempsEpreuveService;
+    private final Reglages reglages;
 
     public ResultatsService(SoumissionAccesService soumissionAccesService, SoumissionRepository soumissionRepository,
-                            QuestionRepository questionRepository, TempsEpreuveService tempsEpreuveService) {
+                            QuestionRepository questionRepository, TempsEpreuveService tempsEpreuveService, Reglages reglages) {
+        this.reglages = reglages;
         this.soumissionAccesService = soumissionAccesService;
         this.soumissionRepository = soumissionRepository;
         this.questionRepository = questionRepository;
@@ -141,7 +143,7 @@ public class ResultatsService {
     /** Plus personne ne compose après la fermeture + la marge : la fin de chaque épreuve y est plafonnée. */
     private boolean corrigeVisible(Evaluation evaluation) {
         return tempsEpreuveService.maintenant().isAfter(
-                evaluation.getDateFermeture().plusMinutes(TempsEpreuveService.MARGE_TOLERANCE_MINUTES));
+                evaluation.getDateFermeture().plusMinutes(tempsEpreuveService.margeToleranceMinutes()));
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -200,9 +202,10 @@ public class ResultatsService {
                 .collect(Collectors.toMap(StatistiquesNotes::getEvaluationId, Function.identity()));
     }
 
-    /** Moyenne de la promotion, seulement à partir de {@value #COPIES_MIN_MOYENNE} copies notées. */
-    static Double moyenneAnonyme(StatistiquesNotes stats) {
-        if (stats == null || stats.getNbCopies() == null || stats.getNbCopies() < COPIES_MIN_MOYENNE
+    /** Moyenne de la promotion, seulement à partir du nombre de copies notées choisi (5 par défaut, V2 : modifiable). */
+    Double moyenneAnonyme(StatistiquesNotes stats) {
+        if (stats == null || stats.getNbCopies() == null
+                || stats.getNbCopies() < reglages.valeur(ParametreModifiable.COPIES_MIN_MOYENNE_PROMO)
                 || stats.getMoyenne() == null) {
             return null;
         }

@@ -1,5 +1,7 @@
 package sn.ept.eval.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import sn.ept.eval.model.enums.ParametreModifiable;
 import org.springframework.stereotype.Service;
 import sn.ept.eval.model.AmenagementTemps;
 import sn.ept.eval.model.QuestionQuiz;
@@ -24,15 +26,31 @@ import java.util.stream.Collectors;
 @Service
 public class TempsEpreuveService {
 
-    /** Délai accordé après la fin théorique (latence réseau, dernier auto-save). */
+    /**
+     * Délai accordé après la fin théorique (latence réseau, dernier auto-save) : valeur par défaut. V2 : modifiable par
+     * l'administrateur ({@link ParametreModifiable#MARGE_TOLERANCE_MINUTES}), lire {@link #margeToleranceMinutes()}.
+     */
     public static final int MARGE_TOLERANCE_MINUTES = 2;
 
     private final AmenagementTempsRepository amenagementTempsRepository;
     private final Clock clock;
+    private final Reglages reglages;
 
+    /** Valeurs du code (tests unitaires). */
     public TempsEpreuveService(AmenagementTempsRepository amenagementTempsRepository, Clock clock) {
+        this(amenagementTempsRepository, clock, Reglages.PAR_DEFAUT);
+    }
+
+    @Autowired
+    public TempsEpreuveService(AmenagementTempsRepository amenagementTempsRepository, Clock clock, Reglages reglages) {
         this.amenagementTempsRepository = amenagementTempsRepository;
         this.clock = clock;
+        this.reglages = reglages;
+    }
+
+    /** Marge de tolérance en vigueur (V2 : choisie par l'administrateur, 2 min par défaut). */
+    public int margeToleranceMinutes() {
+        return reglages.valeur(ParametreModifiable.MARGE_TOLERANCE_MINUTES);
     }
 
     public LocalDateTime maintenant() {
@@ -94,7 +112,7 @@ public class TempsEpreuveService {
 
     /** Vrai si cette fin d'épreuve ({@link #finEpreuve}), marge de tolérance comprise, est dépassée. */
     public boolean estDepassee(LocalDateTime finEpreuve) {
-        return maintenant().isAfter(finEpreuve.plusMinutes(MARGE_TOLERANCE_MINUTES));
+        return maintenant().isAfter(finEpreuve.plusMinutes(margeToleranceMinutes()));
     }
 
     /** Secondes restantes jusqu'à cette fin d'épreuve (0 si elle est passée). */
