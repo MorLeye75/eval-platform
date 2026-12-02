@@ -22,6 +22,10 @@ public abstract class Question {
     @Column(nullable = false)
     private Double points;
 
+    /** V2 : paramètres tirés pour chaque copie, « a=2..9; b=1..5 » ; l'énoncé et les choix les utilisent en {{a+b}}. */
+    @Column(columnDefinition = "TEXT")
+    private String parametres;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TypeQuestion type;
@@ -56,6 +60,9 @@ public abstract class Question {
 
     public Double getPoints() { return points; }
     public void setPoints(Double points) { this.points = points; }
+
+    public String getParametres() { return parametres; }
+    public void setParametres(String parametres) { this.parametres = parametres; }
 
     public TypeQuestion getType() { return type; }
     public void setType(TypeQuestion type) { this.type = type; }

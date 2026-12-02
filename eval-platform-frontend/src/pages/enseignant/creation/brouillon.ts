@@ -24,6 +24,12 @@ export interface InfosGeneralesForm {
   promotionIds: number[] // au moins une (GET /promotions)
   /** V2 : l'épreuve se passe en plein écran (absent = non). */
   pleinEcranExige?: boolean
+  /** V2 : ordre des questions propre à chaque copie. */
+  melangerQuestions?: boolean
+  /** V2 : ordre des choix des QCM propre à chaque copie. */
+  melangerChoix?: boolean
+  /** V2 : nombre de questions tirées pour chaque copie (absent ou null = toutes). */
+  nombreQuestionsTirees?: number | null
 }
 
 export interface ChoixLocal {
@@ -52,6 +58,8 @@ export interface QuestionLocal {
   casTests?: CasTestLocal[]
   // QUIZ_CHRONOMETREE
   dureeQuestion?: number  // secondes
+  /** V2 : paramètres tirés pour chaque copie, « a=2..9; b=1..5 », utilisés en {{a+b}} dans l'énoncé et les choix. */
+  parametres?: string
 }
 
 export interface BrouillonEvaluation {

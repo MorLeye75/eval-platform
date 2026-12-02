@@ -209,3 +209,31 @@ describe("V2 — plein écran exigé", () => {
     expect(versBrouillon(evaluation).infos.pleinEcranExige).toBe(true)
   })
 })
+
+describe("V2 — sujet propre à chaque copie", () => {
+  it("options et paramètres envoyés seulement s'ils sont choisis, et relus à l'édition", () => {
+    const requete = versRequete(BROUILLON)
+    expect(requete).not.toHaveProperty("melangerQuestions")
+    expect(requete).not.toHaveProperty("nombreQuestionsTirees")
+    expect(requete.questions[0]).not.toHaveProperty("parametres")
+
+    const avec = versRequete({
+      ...BROUILLON,
+      infos: { ...BROUILLON.infos, melangerQuestions: true, melangerChoix: true, nombreQuestionsTirees: 2 },
+      questions: [{ ...BROUILLON.questions[0], parametres: "  a=2..9; b=1..5 " }, ...BROUILLON.questions.slice(1)],
+    })
+    expect(avec).toMatchObject({ melangerQuestions: true, melangerChoix: true, nombreQuestionsTirees: 2 })
+    expect(avec.questions[0].parametres).toBe("a=2..9; b=1..5")
+
+    const evaluation = {
+      id: 3, titre: "T", description: null, dureeStandard: 30, dateOuverture: "2030-01-10T08:00:00",
+      dateFermeture: "2030-01-10T12:00:00", statut: "BROUILLON", resultatsPublies: false, version: 0, promotionIds: [1],
+      nbQuestions: 1, nbCopies: null, nbAttendus: null, melangerChoix: true, nombreQuestionsTirees: 1,
+      questions: [{ id: 1, type: "OUVERTE", enonce: "{{a}}", ordre: 1, points: 2, estChoixMultiple: null, dureeQuestion: null,
+        parametres: "a=1..3", choix: [], casTests: [] }],
+    } as unknown as EvaluationEnseignantApi
+    const brouillon = versBrouillon(evaluation)
+    expect(brouillon.infos).toMatchObject({ melangerChoix: true, nombreQuestionsTirees: 1 })
+    expect(brouillon.questions[0].parametres).toBe("a=1..3")
+  })
+})

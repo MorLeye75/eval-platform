@@ -1,5 +1,7 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.model.Soumission;
+import sn.ept.eval.service.sujet.Sujet;
 import sn.ept.eval.model.enums.ParametreModifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,7 +59,7 @@ public class StatistiquesEvaluationService {
 
         List<Question> questions = evaluation.getQuestions().stream()
                 .sorted(Comparator.comparing(Question::getOrdre)).toList();
-        double bareme = questions.stream().mapToDouble(Question::getPoints).sum();
+        double bareme = evaluation.baremeParCopie();
 
         List<Double> notesSur20 = soumissionRepository.notesFinales(evaluationId).stream()
                 .map(n -> sur20(n, bareme)).toList();
@@ -71,14 +73,18 @@ public class StatistiquesEvaluationService {
         Map<Long, Double> totaux = reponseRepository.totauxParQuestion(evaluationId).stream()
                 .collect(Collectors.toMap(ReponseEtudiantRepository.TotalQuestion::getQuestionId,
                         t -> t.getTotal() == null ? 0.0 : t.getTotal()));
+        // V2 : avec un tirage, chaque question n'est comptée que sur les copies notées où elle a été tirée
+        Map<Long, Long> copiesParQuestion = evaluation.nombreQuestionsParCopie() < questions.size()
+                ? copiesNoteesParQuestion(evaluationId, questions) : null;
         List<QuestionStat> parQuestion = new ArrayList<>();
         for (Question q : questions) {
             Double moyennePoints = null;
             Double taux = null;
-            if (nbNotees > 0) {
+            long copiesQ = copiesParQuestion == null ? nbNotees : copiesParQuestion.getOrDefault(q.getId(), 0L);
+            if (copiesQ > 0) {
                 double total = totaux.getOrDefault(q.getId(), 0.0);
-                moyennePoints = arrondi(total / nbNotees);
-                taux = q.getPoints() > 0 ? arrondi(100.0 * total / (nbNotees * q.getPoints())) : null;
+                moyennePoints = arrondi(total / copiesQ);
+                taux = q.getPoints() > 0 ? arrondi(100.0 * total / (copiesQ * q.getPoints())) : null;
             }
             parQuestion.add(new QuestionStat(q.getId(), q.getOrdre(), q.getEnonce(), q.getPoints(), moyennePoints, taux));
         }
@@ -92,6 +98,16 @@ public class StatistiquesEvaluationService {
                 nbNotees < 2 ? null : arrondi(ecartType(notesSur20)),
                 nbNotees == 0 ? null : arrondi(100.0 * notesSur20.stream().filter(n -> n >= seuilReussiteSur20()).count() / nbNotees),
                 distribution(notesSur20), parQuestion);
+    }
+
+    /** Pour chaque question, nombre de copies notées dont le sujet la contient (tirage, V2). */
+    private Map<Long, Long> copiesNoteesParQuestion(Long evaluationId, List<Question> questions) {
+        Map<Long, Long> compte = new java.util.HashMap<>();
+        for (Soumission copie : soumissionRepository.findByEvaluationId(evaluationId)) {
+            if (copie.getStatut() != StatutSoumission.EVALUE || copie.getNoteFinale() == null) continue;
+            for (Question q : Sujet.questionsDeLaCopie(copie, questions)) compte.merge(q.getId(), 1L, Long::sum);
+        }
+        return compte;
     }
 
     /** Seuil de réussite sur 20 (10 par défaut ; V2 : modifiable par l'administrateur). */

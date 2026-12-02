@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -262,6 +263,24 @@ public class EvaluationService {
             if (erreur != null) {
                 throw new IllegalArgumentException("Question " + (i + 1) + " : " + erreur);
             }
+            // V2 : paramètres et gabarits {{…}} calculables pour toutes les valeurs (message déjà préfixé « Question n »)
+            Sujet.valider(construireQuestion(questions.get(i), i + 1));
+        }
+        verifierTirage(request.getNombreQuestionsTirees(), questions);
+    }
+
+    /**
+     * V2 : un tirage porte sur 1 à n questions, et toutes valent alors le même nombre de points : chaque copie a le même
+     * barème, les notes restent comparables.
+     */
+    private static void verifierTirage(Integer tirees, List<QuestionRequestDTO> questions) {
+        if (tirees == null) return;
+        if (tirees < 1 || tirees > questions.size()) {
+            throw new IllegalArgumentException("Le nombre de questions tirées doit être compris entre 1 et " + questions.size() + ".");
+        }
+        if (tirees < questions.size() && questions.stream().map(QuestionRequestDTO::getPoints).distinct().count() > 1) {
+            throw new IllegalArgumentException("Avec un tirage, toutes les questions doivent valoir le même nombre de points : "
+                    + "chaque copie a ainsi le même barème.");
         }
     }
 
@@ -354,6 +373,11 @@ public class EvaluationService {
         evaluation.setDescription(request.getDescription());
         evaluation.setDureeStandard(request.getDureeStandard());
         evaluation.setPleinEcranExige(Boolean.TRUE.equals(request.getPleinEcranExige()));
+        evaluation.setMelangerQuestions(Boolean.TRUE.equals(request.getMelangerQuestions()));
+        evaluation.setMelangerChoix(Boolean.TRUE.equals(request.getMelangerChoix()));
+        // Tirer toutes les questions revient à ne pas tirer
+        Integer tirees = request.getNombreQuestionsTirees();
+        evaluation.setNombreQuestionsTirees(tirees != null && tirees < request.getQuestions().size() ? tirees : null);
         evaluation.setDateOuverture(request.getDateOuverture());
         evaluation.setDateFermeture(request.getDateFermeture());
         evaluation.setPromotions(promotions);
@@ -365,6 +389,13 @@ public class EvaluationService {
     }
 
     private Question construireQuestion(QuestionRequestDTO q, int ordre) {
+        Question question = construireSansParametres(q, ordre);
+        String parametres = q.getParametres() == null || q.getParametres().isBlank() ? null : q.getParametres().trim();
+        question.setParametres(parametres);
+        return question;
+    }
+
+    private Question construireSansParametres(QuestionRequestDTO q, int ordre) {
         boolean multiple = Boolean.TRUE.equals(q.getEstChoixMultiple());
         switch (q.getType()) {
             case QCM -> {
@@ -402,6 +433,9 @@ public class EvaluationService {
         r.setDescription(evaluation.getDescription());
         r.setDureeStandard(evaluation.getDureeStandard());
         r.setPleinEcranExige(Boolean.TRUE.equals(evaluation.getPleinEcranExige()));
+        r.setMelangerQuestions(Boolean.TRUE.equals(evaluation.getMelangerQuestions()));
+        r.setMelangerChoix(Boolean.TRUE.equals(evaluation.getMelangerChoix()));
+        r.setNombreQuestionsTirees(evaluation.getNombreQuestionsTirees());
         r.setDateOuverture(evaluation.getDateOuverture());
         r.setDateFermeture(evaluation.getDateFermeture());
         r.setStatut(evaluation.getStatut());
@@ -429,6 +463,7 @@ public class EvaluationService {
         dto.setEnonce(question.getEnonce());
         dto.setOrdre(question.getOrdre());
         dto.setPoints(question.getPoints());
+        dto.setParametres(question.getParametres());
         if (reelle instanceof QuestionQCM qcm) {
             dto.setEstChoixMultiple(qcm.getEstChoixMultiple());
             dto.setPenalite(qcm.getPenalite());

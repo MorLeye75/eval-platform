@@ -80,7 +80,7 @@ public class SupervisionService {
         Map<Long, Long> alertesParCopie = alertes.stream()
                 .collect(Collectors.groupingBy(a -> a.getSoumission().getId(), Collectors.counting()));
 
-        int nbQuestions = evaluation.getQuestions().size();
+        int nbQuestions = evaluation.nombreQuestionsParCopie();
         List<EtudiantSupervise> lignes = etudiants.values().stream()
                 .sorted(Comparator.comparing((Etudiant e) -> e.getNom().toLowerCase(Locale.ROOT))
                         .thenComparing(e -> e.getPrenom().toLowerCase(Locale.ROOT)))

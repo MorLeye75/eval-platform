@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import jakarta.persistence.EntityManager;
 import org.hibernate.Hibernate;
 import org.slf4j.Logger;
@@ -92,7 +93,8 @@ public class CorrectionIAService {
         ReponseOuverte r = reponseOuverteRepository.findById(reponseId).orElse(null);
         if (r == null || !proposable(r)) return null;
         Question question = (Question) Hibernate.unproxy(r.getQuestion());
-        return new AProposer(question.getEnonce(), question.getPoints(), r.getTexteSoumis());
+        // V2 : l'énoncé tel que l'étudiant l'a lu (valeurs de ses paramètres)
+        return new AProposer(Sujet.enonce(r.getSoumission(), question), question.getPoints(), r.getTexteSoumis());
     }
 
     private void ecrire(Long reponseId, double note, String justification) {
@@ -135,7 +137,7 @@ public class CorrectionIAService {
             Soumission copie = r.getSoumission();
             Question question = (Question) Hibernate.unproxy(r.getQuestion());
             return new ReponseANoterResponse(r.getId(), copie.getEvaluation().getId(), copie.getEvaluation().getTitre(),
-                    copie.getEtudiant().getPrenom() + " " + copie.getEtudiant().getNom(), question.getEnonce(),
+                    copie.getEtudiant().getPrenom() + " " + copie.getEtudiant().getNom(), Sujet.enonce(copie, question),
                     r.getTexteSoumis(), question.getPoints());
         }).toList();
     }
@@ -146,7 +148,7 @@ public class CorrectionIAService {
         Question question = (Question) Hibernate.unproxy(r.getQuestion());
         boolean decidee = p.getStatut() != StatutProposition.EN_ATTENTE;
         return new PropositionIAResponse(p.getId(), r.getId(), copie.getEvaluation().getId(), copie.getEvaluation().getTitre(),
-                copie.getEtudiant().getPrenom() + " " + copie.getEtudiant().getNom(), question.getEnonce(),
+                copie.getEtudiant().getPrenom() + " " + copie.getEtudiant().getNom(), Sujet.enonce(copie, question),
                 r.getTexteSoumis(), question.getPoints(), p.getNoteProposee(), p.getJustification(), p.getStatut(),
                 decidee ? r.getNoteObtenue() : null);
     }

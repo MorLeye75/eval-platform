@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import sn.ept.eval.dto.soumission.ReponseItemDto;
@@ -57,9 +58,22 @@ public class QuizService {
         return questionsQuiz(questionsDeLaCopie(soumission));
     }
 
-    /** Questions de l'évaluation de la copie, dans l'ordre (une requête) : pour un appelant qui en a besoin ailleurs. */
+    /**
+     * Questions de la copie dans l'ordre où l'étudiant les voit (une requête) : V2, sujet propre à la copie (tirage et
+     * mélange éventuels, voir {@link Sujet}).
+     */
     public List<Question> questionsDeLaCopie(Soumission soumission) {
-        return questionRepository.findByEvaluationIdOrderByOrdreAsc(soumission.getEvaluation().getId());
+        return Sujet.questionsDeLaCopie(soumission, questionRepository.findByEvaluationIdOrderByOrdreAsc(soumission.getEvaluation().getId()));
+    }
+
+    /** Toutes les questions de plusieurs évaluations en une requête (évaluation → questions dans l'ordre). */
+    public Map<Long, List<Question>> questionsParEvaluation(Collection<Long> evaluationIds) {
+        if (evaluationIds.isEmpty()) return Map.of();
+        Map<Long, List<Question>> parEvaluation = new HashMap<>();
+        for (Question q : questionRepository.findByEvaluationIdInOrderByOrdreAsc(evaluationIds)) {
+            parEvaluation.computeIfAbsent(q.getEvaluation().getId(), id -> new ArrayList<>()).add(q);
+        }
+        return parEvaluation;
     }
 
     /**

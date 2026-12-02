@@ -28,6 +28,15 @@ public class CreateEvaluationRequest {
     /** V2 : l'épreuve se passe en plein écran (facultatif, non par défaut). */
     private Boolean pleinEcranExige;
 
+    /** V2 : ordre des questions propre à chaque copie. */
+    private Boolean melangerQuestions;
+
+    /** V2 : ordre des choix des QCM propre à chaque copie. */
+    private Boolean melangerChoix;
+
+    /** V2 : nombre de questions tirées pour chaque copie (absent = toutes). */
+    private Integer nombreQuestionsTirees;
+
     @NotNull(message = "La date d'ouverture est obligatoire")
     private LocalDateTime dateOuverture;
 
@@ -47,6 +56,13 @@ public class CreateEvaluationRequest {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public Boolean getMelangerQuestions() { return melangerQuestions; }
+    public void setMelangerQuestions(Boolean melangerQuestions) { this.melangerQuestions = melangerQuestions; }
+    public Boolean getMelangerChoix() { return melangerChoix; }
+    public void setMelangerChoix(Boolean melangerChoix) { this.melangerChoix = melangerChoix; }
+    public Integer getNombreQuestionsTirees() { return nombreQuestionsTirees; }
+    public void setNombreQuestionsTirees(Integer nombreQuestionsTirees) { this.nombreQuestionsTirees = nombreQuestionsTirees; }
 
     public Boolean getPleinEcranExige() { return pleinEcranExige; }
     public void setPleinEcranExige(Boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige; }

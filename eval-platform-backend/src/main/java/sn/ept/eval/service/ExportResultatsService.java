@@ -72,7 +72,7 @@ public class ExportResultatsService {
         Evaluation evaluation = evaluationService.evaluationDeLEnseignant(evaluationId, enseignant);
         StatistiquesEvaluationService.exigerOuverte(evaluation);
 
-        double bareme = evaluation.getQuestions().stream().mapToDouble(Question::getPoints).sum();
+        double bareme = evaluation.baremeParCopie();
         List<Etudiant> etudiants = etudiantRepository.findByPromotionIdIn(
                 evaluation.getPromotions().stream().map(p -> p.getId()).toList());
         Map<Long, Soumission> copies = new HashMap<>();

@@ -1,5 +1,7 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.model.Question;
+import sn.ept.eval.service.sujet.Sujet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -65,13 +67,15 @@ public class ClotureCopiesService {
     public int cloturerCopiesExpirees() {
         List<Soumission> enCours = soumissionRepository.findByStatutAvecEvaluation(StatutSoumission.EN_COURS);
         Map<Long, Integer> durees = tempsEpreuveService.dureesEffectivesMinutes(enCours);
-        Map<Long, List<QuestionQuiz>> quizParEvaluation = quizService.questionsQuizParEvaluation(
+        // V2 : questions de chaque évaluation lues en une fois, puis le sujet de chaque copie (tirage du quiz compris)
+        Map<Long, List<Question>> questionsParEvaluation = quizService.questionsParEvaluation(
                 enCours.stream().map(s -> s.getEvaluation().getId()).collect(Collectors.toSet()));
 
         int nbCloturees = 0;
         for (Soumission candidate : enCours) {
             LocalDateTime fin = tempsEpreuveService.finEpreuve(candidate, durees.get(candidate.getId()),
-                    quizParEvaluation.get(candidate.getEvaluation().getId()));
+                    QuizService.questionsQuiz(Sujet.questionsDeLaCopie(candidate,
+                            questionsParEvaluation.getOrDefault(candidate.getEvaluation().getId(), List.of()))));
             if (!tempsEpreuveService.estDepassee(fin)) continue;
             Long id = candidate.getId();
             try {

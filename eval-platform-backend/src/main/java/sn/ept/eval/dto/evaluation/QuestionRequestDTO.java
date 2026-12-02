@@ -40,6 +40,9 @@ public class QuestionRequestDTO {
     /** Quiz chronométré uniquement : secondes par question. */
     private Integer dureeQuestion;
 
+    /** V2 : paramètres tirés pour chaque copie, « a=2..9; b=1..5 » (facultatif). */
+    private String parametres;
+
     @Valid
     private List<ChoixDTO> choix = new ArrayList<>();
 
@@ -62,6 +65,9 @@ public class QuestionRequestDTO {
 
     public Double getPenalite() { return penalite; }
     public void setPenalite(Double penalite) { this.penalite = penalite; }
+
+    public String getParametres() { return parametres; }
+    public void setParametres(String parametres) { this.parametres = parametres; }
 
     public Integer getDureeQuestion() { return dureeQuestion; }
     public void setDureeQuestion(Integer dureeQuestion) { this.dureeQuestion = dureeQuestion; }

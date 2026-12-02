@@ -97,8 +97,9 @@ public class EvaluationEtudiantService {
         r.setResultatsPublies(evaluation.getResultatsPublies());
 
         List<Question> questions = evaluation.getQuestions();
-        r.setNbQuestions(questions.size());
-        r.setTotalPoints(questions.stream().mapToDouble(q -> q.getPoints() != null ? q.getPoints() : 0).sum());
+        // V2 : avec un tirage, l'étudiant compose sur moins de questions que l'évaluation n'en contient
+        r.setNbQuestions(evaluation.nombreQuestionsParCopie());
+        r.setTotalPoints(evaluation.baremeParCopie());
         r.setTypesQuestions(questions.stream().map(Question::getType).distinct().toList());
         questions.stream()
                 .map(Hibernate::unproxy)

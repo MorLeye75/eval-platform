@@ -15,7 +15,11 @@ export function versDateTimeLocal(iso: string) {
 }
 
 function questionVersRequete(q: QuestionLocal): QuestionRequete {
-  const base = { type: q.type, enonce: q.enonce.trim(), points: q.points }
+  const base = {
+    type: q.type, enonce: q.enonce.trim(), points: q.points,
+    // V2 : paramètres envoyés seulement s'ils sont renseignés
+    ...(q.parametres?.trim() ? { parametres: q.parametres.trim() } : {}),
+  }
   if (q.type === "QCM" || q.type === "QUIZ_CHRONOMETREE") {
     return {
       ...base,
@@ -52,6 +56,9 @@ export function versRequete(brouillon: BrouillonEvaluation): EvaluationRequete {
     promotionIds: infos.promotionIds,
     // V2 : options de surveillance envoyées seulement si elles sont choisies
     ...(infos.pleinEcranExige ? { pleinEcranExige: true } : {}),
+    ...(infos.melangerQuestions ? { melangerQuestions: true } : {}),
+    ...(infos.melangerChoix ? { melangerChoix: true } : {}),
+    ...(infos.nombreQuestionsTirees ? { nombreQuestionsTirees: infos.nombreQuestionsTirees } : {}),
     questions: questions.map(questionVersRequete),
   }
 }
@@ -59,7 +66,7 @@ export function versRequete(brouillon: BrouillonEvaluation): EvaluationRequete {
 function questionVersLocale(q: QuestionApi, index: number): QuestionLocal {
   // Identifiants locaux uniques : ils ne servent qu'aux clés React et aux sélections de l'assistant
   const localId = index + 1
-  const base = { localId, type: q.type, enonce: q.enonce, points: q.points }
+  const base = { localId, type: q.type, enonce: q.enonce, points: q.points, ...(q.parametres ? { parametres: q.parametres } : {}) }
   if (q.type === "QCM" || q.type === "QUIZ_CHRONOMETREE") {
     return {
       ...base,
@@ -99,6 +106,9 @@ export function versBrouillon(evaluation: EvaluationEnseignantApi): BrouillonEva
       statut: "BROUILLON",
       promotionIds: evaluation.promotionIds,
       ...(evaluation.pleinEcranExige ? { pleinEcranExige: true } : {}),
+      ...(evaluation.melangerQuestions ? { melangerQuestions: true } : {}),
+      ...(evaluation.melangerChoix ? { melangerChoix: true } : {}),
+      ...(evaluation.nombreQuestionsTirees ? { nombreQuestionsTirees: evaluation.nombreQuestionsTirees } : {}),
     },
     questions: [...evaluation.questions].sort((a, b) => a.ordre - b.ordre).map(questionVersLocale),
   }

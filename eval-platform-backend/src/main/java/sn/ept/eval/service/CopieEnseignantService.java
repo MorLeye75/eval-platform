@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import jakarta.persistence.EntityManager;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
@@ -83,12 +84,13 @@ public class CopieEnseignantService {
                 : revisionNoteRepository.historique(parQuestion.values().stream().map(ReponseEtudiant::getId).toList())
                 .stream().collect(Collectors.groupingBy(r -> r.getReponse().getId()));
 
-        List<CopieEnseignantResponse.Reponse> reponses = evaluation.getQuestions().stream()
+        // V2 : seulement les questions tirées pour cette copie, avec ses textes (paramètres), dans l'ordre de l'évaluation
+        List<CopieEnseignantResponse.Reponse> reponses = Sujet.questionsDeLaCopie(copie, evaluation.getQuestions()).stream()
                 .map(q -> (Question) Hibernate.unproxy(q))
                 .sorted(Comparator.comparing(Question::getOrdre, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(q -> reponse(q, parQuestion.get(q.getId()), revisions))
+                .map(q -> reponse(copie, q, parQuestion.get(q.getId()), revisions))
                 .toList();
-        double bareme = evaluation.getQuestions().stream().mapToDouble(q -> q.getPoints() == null ? 0 : q.getPoints()).sum();
+        double bareme = evaluation.baremeParCopie();
         boolean publies = Boolean.TRUE.equals(evaluation.getResultatsPublies());
         Etudiant etudiant = copie.getEtudiant();
         return new CopieEnseignantResponse(copie.getId(), evaluation.getId(), evaluation.getTitre(),
@@ -97,12 +99,12 @@ public class CopieEnseignantService {
                 STATUTS_NOTES.contains(copie.getStatut()), copie.getDateRemise(), reponses);
     }
 
-    private CopieEnseignantResponse.Reponse reponse(Question question, ReponseEtudiant brute,
+    private CopieEnseignantResponse.Reponse reponse(Soumission copie, Question question, ReponseEtudiant brute,
                                                     Map<Long, List<RevisionNote>> revisions) {
         double points = question.getPoints() == null ? 0 : question.getPoints();
         String type = question.getType() == null ? null : question.getType().name();
         if (brute == null) {
-            return new CopieEnseignantResponse.Reponse(null, question.getOrdre(), type, question.getEnonce(), points,
+            return new CopieEnseignantResponse.Reponse(null, question.getOrdre(), type, Sujet.enonce(copie, question), points,
                     null, false, null, null, null, null, List.of(), List.of(), List.of());
         }
         Object r = Hibernate.unproxy(brute);
@@ -114,7 +116,7 @@ public class CopieEnseignantService {
         List<CopieEnseignantResponse.Choix> choix = List.of();
         if (question instanceof QuestionQCM qcm && r instanceof ReponseQCM rq) {
             Set<Long> coches = rq.getChoixCoches().stream().map(ChoixReponse::getId).collect(Collectors.toSet());
-            choix = qcm.getChoix().stream().map(ch -> new CopieEnseignantResponse.Choix(ch.getTexte(),
+            choix = Sujet.choix(copie, qcm).stream().map(ch -> new CopieEnseignantResponse.Choix(Sujet.texteChoix(copie, qcm, ch),
                     coches.contains(ch.getId()), Boolean.TRUE.equals(ch.getEstCorrect()))).toList();
         }
         List<CopieEnseignantResponse.Cas> cas = List.of();
@@ -131,7 +133,7 @@ public class CopieEnseignantService {
                 .map(rv -> new CopieEnseignantResponse.Revision(rv.getAncienneNote(), rv.getNouvelleNote(), rv.getMotif(),
                         rv.getAuteur().getPrenom() + " " + rv.getAuteur().getNom(), rv.getReviseeLe()))
                 .toList();
-        return new CopieEnseignantResponse.Reponse(brute.getId(), question.getOrdre(), type, question.getEnonce(), points,
+        return new CopieEnseignantResponse.Reponse(brute.getId(), question.getOrdre(), type, Sujet.enonce(copie, question), points,
                 notee ? brute.getNoteObtenue() : null, notee, brute.getCommentaireProf(), texte, code, langage, choix, cas,
                 historique);
     }

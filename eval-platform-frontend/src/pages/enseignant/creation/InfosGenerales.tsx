@@ -299,6 +299,41 @@ export default function InfosGenerales() {
             </div>
           </div>
 
+          {/* V2 : sujet propre à chaque copie */}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1.5 text-sm font-medium">Sujet propre à chaque copie</legend>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 p-3 text-sm transition-colors hover:bg-muted/50">
+              <Checkbox
+                checked={!!form.melangerQuestions}
+                onCheckedChange={(cochee) => set("melangerQuestions", cochee === true)}
+              />
+              <span className="font-semibold">Mélanger l'ordre des questions</span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 p-3 text-sm transition-colors hover:bg-muted/50">
+              <Checkbox
+                checked={!!form.melangerChoix}
+                onCheckedChange={(cochee) => set("melangerChoix", cochee === true)}
+              />
+              <span className="font-semibold">Mélanger l'ordre des choix des QCM</span>
+            </label>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="questions-tirees">Questions tirées par copie (facultatif)</Label>
+              <Input
+                id="questions-tirees"
+                type="number"
+                min={1}
+                value={form.nombreQuestionsTirees ?? ""}
+                onChange={(e) => set("nombreQuestionsTirees", e.target.value === "" ? null : Number(e.target.value))}
+                placeholder="Toutes"
+                className="w-32 rounded-xl"
+              />
+              <p className="text-xs text-muted-foreground">
+                Chaque étudiant reçoit ce nombre de questions, tirées parmi toutes celles de l'évaluation. Elles doivent
+                alors valoir le même nombre de points, pour un barème identique.
+              </p>
+            </div>
+          </fieldset>
+
           {/* V2 : surveillance */}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-medium">Surveillance</legend>

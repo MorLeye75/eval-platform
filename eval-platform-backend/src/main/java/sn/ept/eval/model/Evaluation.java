@@ -43,6 +43,17 @@ public class Evaluation extends AuditableEntity {
     @Column(nullable = false)
     private Boolean resultatsPublies = false;
 
+    /** V2 : ordre des questions propre à chaque copie. */
+    @Column(nullable = false)
+    private Boolean melangerQuestions = false;
+
+    /** V2 : ordre des choix des QCM propre à chaque copie. */
+    @Column(nullable = false)
+    private Boolean melangerChoix = false;
+
+    /** V2 : nombre de questions tirées pour chaque copie parmi celles de l'évaluation (null = toutes). */
+    private Integer nombreQuestionsTirees;
+
     /** V2 : l'épreuve se passe en plein écran ; chaque sortie est signalée comme un changement d'onglet. */
     @Column(nullable = false)
     private Boolean pleinEcranExige = false;
@@ -98,6 +109,29 @@ public class Evaluation extends AuditableEntity {
 
     public StatutEvaluation getStatut() { return statut; }
     public void setStatut(StatutEvaluation statut) { this.statut = statut; }
+
+    public Boolean getMelangerQuestions() { return melangerQuestions; }
+    public void setMelangerQuestions(Boolean melangerQuestions) { this.melangerQuestions = melangerQuestions != null && melangerQuestions; }
+    public Boolean getMelangerChoix() { return melangerChoix; }
+    public void setMelangerChoix(Boolean melangerChoix) { this.melangerChoix = melangerChoix != null && melangerChoix; }
+    public Integer getNombreQuestionsTirees() { return nombreQuestionsTirees; }
+    public void setNombreQuestionsTirees(Integer nombreQuestionsTirees) { this.nombreQuestionsTirees = nombreQuestionsTirees; }
+
+    /** V2 : nombre de questions d'une copie (tirage compris). */
+    public int nombreQuestionsParCopie() {
+        int n = questions.size();
+        return nombreQuestionsTirees != null && nombreQuestionsTirees > 0 && nombreQuestionsTirees < n ? nombreQuestionsTirees : n;
+    }
+
+    /**
+     * V2 : barème d'une copie. Avec un tirage, toutes les questions valent le même nombre de points (règle vérifiée à
+     * l'enregistrement) : le barème est le même pour toutes les copies.
+     */
+    public double baremeParCopie() {
+        double total = questions.stream().mapToDouble(q -> q.getPoints() == null ? 0 : q.getPoints()).sum();
+        if (questions.isEmpty() || nombreQuestionsParCopie() == questions.size()) return total;
+        return total / questions.size() * nombreQuestionsParCopie();
+    }
 
     public Boolean getPleinEcranExige() { return pleinEcranExige; }
     public void setPleinEcranExige(Boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige != null && pleinEcranExige; }

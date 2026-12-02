@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import sn.ept.eval.model.enums.ParametreModifiable;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
@@ -66,7 +67,8 @@ public class ResultatsService {
                     evaluation.getTitre(), copie.getDateRemise());
         }
 
-        List<Question> questions = questionRepository.findByEvaluationIdOrderByOrdreAsc(evaluation.getId());
+        // V2 : sujet de la copie (questions tirées, ordre, textes calculés)
+        List<Question> questions = Sujet.questionsDeLaCopie(copie, questionRepository.findByEvaluationIdOrderByOrdreAsc(evaluation.getId()));
         boolean corrigeVisible = corrigeVisible(evaluation);
         Map<Long, ReponseEtudiant> reponses = copie.getReponses().stream()
                 .collect(Collectors.toMap(r -> r.getQuestion().getId(), Function.identity(), (a, b) -> a));
@@ -79,10 +81,10 @@ public class ResultatsService {
         return new ResultatsCopieResponse(EtatResultats.PUBLIES, copie.getId(), evaluation.getId(),
                 evaluation.getTitre(), copie.getDateRemise(), note, totalPoints, copie.getFeedbackGeneral(),
                 moyenne, ecart, corrigeVisible,
-                questions.stream().map(q -> resultatQuestion(q, reponses.get(q.getId()), corrigeVisible)).toList());
+                questions.stream().map(q -> resultatQuestion(copie, q, reponses.get(q.getId()), corrigeVisible)).toList());
     }
 
-    private ResultatQuestionDto resultatQuestion(Question q, ReponseEtudiant r, boolean corrigeVisible) {
+    private ResultatQuestionDto resultatQuestion(Soumission copie, Question q, ReponseEtudiant r, boolean corrigeVisible) {
         Object question = Hibernate.unproxy(q);
         Object reponse = r == null ? null : Hibernate.unproxy(r);
         List<ChoixResultatDto> choix = List.of();
@@ -95,9 +97,8 @@ public class ResultatsService {
             Set<Long> coches = reponse instanceof ReponseQCM rq
                     ? rq.getChoixCoches().stream().map(ChoixReponse::getId).collect(Collectors.toSet())
                     : Set.of();
-            choix = qcm.getChoix().stream()
-                    .sorted(Comparator.comparing(ChoixReponse::getId))
-                    .map(c -> new ChoixResultatDto(c.getId(), c.getTexte(), coches.contains(c.getId()),
+            choix = Sujet.choix(copie, qcm).stream()
+                    .map(c -> new ChoixResultatDto(c.getId(), Sujet.texteChoix(copie, qcm, c), coches.contains(c.getId()),
                             corrigeVisible ? c.getEstCorrect() : null))
                     .toList();
         } else if (reponse instanceof ReponseOuverte ro) {
@@ -116,7 +117,7 @@ public class ResultatsService {
         // qui compose encore (tiers-temps). Seule la note totale est donnée ; les points reviennent avec le corrigé.
         boolean pointsMasques = question instanceof QuestionQCM && !corrigeVisible;
         Double note = (re == null || pointsMasques) ? null : re.getNoteObtenue();
-        return new ResultatQuestionDto(q.getId(), q.getOrdre(), q.getType(), q.getEnonce(), q.getPoints(),
+        return new ResultatQuestionDto(q.getId(), q.getOrdre(), q.getType(), Sujet.enonce(copie, q), q.getPoints(),
                 note, re == null ? null : re.getCommentaireProf(),
                 choix, texte, code, langage, casTests);
     }
@@ -167,7 +168,9 @@ public class ResultatsService {
         List<PointPerformanceDto> historique = new ArrayList<>();
         for (Soumission copie : copies) {
             Long evaluationId = copie.getEvaluation().getId();
-            Double bareme = baremes.get(evaluationId);
+            // V2 : avec un tirage, le barème d'une copie est celui des questions tirées
+            Double bareme = copie.getEvaluation().getNombreQuestionsTirees() == null ? baremes.get(evaluationId)
+                    : Double.valueOf(copie.getEvaluation().baremeParCopie());
             if (bareme == null || bareme <= 0 || copie.getNoteFinale() == null) continue; // pas de division par zéro
             Double moyenne = moyenneAnonyme(stats.get(evaluationId));
             historique.add(new PointPerformanceDto(copie.getId(), evaluationId, copie.getEvaluation().getTitre(),

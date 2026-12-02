@@ -26,6 +26,7 @@ import java.util.Optional;
 public class SoumissionService {
 
     private static final Logger log = LoggerFactory.getLogger(SoumissionService.class);
+    private static final java.security.SecureRandom GRAINES = new java.security.SecureRandom();
 
     private final SoumissionRepository soumissionRepository;
     private final EvaluationRepository evaluationRepository;
@@ -129,6 +130,8 @@ public class SoumissionService {
             soumission.setDateDebut(tempsEpreuveService.maintenant());
             soumission.setStatut(StatutSoumission.EN_COURS);
             soumission.setNbChangementsOnglet(0);
+            // V2 : graine du sujet de la copie (tirage, mélange, paramètres), imprévisible d'un étudiant à l'autre
+            soumission.setGraineSujet(GRAINES.nextLong());
             soumission = soumissionRepository.save(soumission);
             log.info("Création d'une nouvelle soumission ID={} pour l'étudiant {}", soumission.getId(), userEmail);
         }

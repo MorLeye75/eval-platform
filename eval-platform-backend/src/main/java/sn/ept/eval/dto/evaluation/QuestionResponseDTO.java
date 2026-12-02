@@ -15,6 +15,9 @@ public class QuestionResponseDTO {
     private Double points;
     private Boolean estChoixMultiple;
     private Integer dureeQuestion;
+
+    /** V2 : paramètres tirés pour chaque copie, « a=2..9; b=1..5 » (facultatif). */
+    private String parametres;
     /** QCM et quiz : points retirés pour une mauvaise réponse (0 = pas de barème négatif) ; null pour les autres types. */
     private Double penalite;
     private List<ChoixDTO> choix = new ArrayList<>();
@@ -39,6 +42,9 @@ public class QuestionResponseDTO {
 
     public Boolean getEstChoixMultiple() { return estChoixMultiple; }
     public void setEstChoixMultiple(Boolean estChoixMultiple) { this.estChoixMultiple = estChoixMultiple; }
+
+    public String getParametres() { return parametres; }
+    public void setParametres(String parametres) { this.parametres = parametres; }
 
     public Integer getDureeQuestion() { return dureeQuestion; }
     public void setDureeQuestion(Integer dureeQuestion) { this.dureeQuestion = dureeQuestion; }

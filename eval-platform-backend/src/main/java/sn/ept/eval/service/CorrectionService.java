@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -143,7 +144,7 @@ public class CorrectionService {
 
         Map<Long, ReponseCode> reponsesParQuestion = reponsesCodeParQuestion(soumission);
         List<QuestionACorriger> questions = new ArrayList<>();
-        for (Question q : soumission.getEvaluation().getQuestions()) {
+        for (Question q : Sujet.questionsDeLaCopie(soumission, soumission.getEvaluation().getQuestions())) {
             if (!(Hibernate.unproxy(q) instanceof QuestionCode question)) continue;
             ReponseCode reponse = reponsesParQuestion.get(question.getId());
             List<CasAExecuter> cas = question.getCasTests().stream()
@@ -259,7 +260,7 @@ public class CorrectionService {
     private boolean noterCode(Soumission soumission, Map<Long, NoteCode> notes) {
         Map<Long, ReponseCode> reponses = reponsesCodeParQuestion(soumission);
         boolean toutEstNote = true;
-        for (Question q : soumission.getEvaluation().getQuestions()) {
+        for (Question q : Sujet.questionsDeLaCopie(soumission, soumission.getEvaluation().getQuestions())) {
             Object question = Hibernate.unproxy(q);
             if (question instanceof QuestionQCM) continue; // QCM et quiz chronométrés
             if (!(question instanceof QuestionCode questionCode)) {

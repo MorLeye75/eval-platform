@@ -291,6 +291,22 @@ export default function BuilderQuestions() {
                       </div>
                     </div>
 
+                    {/* V2 : paramètres propres à chaque copie */}
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Paramètres (facultatif)</Label>
+                      <Input
+                        aria-label={`Paramètres de la question ${idx + 1}`}
+                        value={q.parametres ?? ""}
+                        onChange={(e) => updateQuestion(q.localId, { parametres: e.target.value })}
+                        placeholder="a=2..9; b=1..5"
+                        className="rounded-xl font-mono text-sm"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Chaque étudiant reçoit ses propres valeurs, entiers entre les bornes. Utilisez-les dans l'énoncé et les
+                        choix : {"{{a}} + {{b}}"}, {"{{a+b}}"}, {"{{a*b}}"} (opérations + − × / %).
+                      </p>
+                    </div>
+
                     {/* ── Choix : QCM et quiz chronométré ── */}
                     {(q.type === "QCM" || q.type === "QUIZ_CHRONOMETREE") && (
                       <div className="flex flex-col gap-3">

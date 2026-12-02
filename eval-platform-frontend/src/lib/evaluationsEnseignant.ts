@@ -35,6 +35,8 @@ export interface QuestionApi {
   dureeQuestion: number | null
   /** QCM et quiz : points retirés pour une mauvaise réponse (0 = pas de barème négatif) ; null pour les autres types. */
   penalite?: number | null
+  /** V2 : paramètres tirés pour chaque copie (« a=2..9; b=1..5 »), ou null. */
+  parametres?: string | null
   choix: ChoixApi[]
   casTests: CasTestApi[]
 }
@@ -55,6 +57,10 @@ export interface EvaluationEnseignantApi {
   resultatsPublies: boolean
   /** V2 : l'épreuve se passe en plein écran. */
   pleinEcranExige?: boolean
+  /** V2 : sujet propre à chaque copie. */
+  melangerQuestions?: boolean
+  melangerChoix?: boolean
+  nombreQuestionsTirees?: number | null
   /** DS-07 : publication automatique des résultats programmée (heure locale), ou null. */
   publicationResultatsPrevueLe?: string | null
   /** Verrou optimiste : incrémenté à chaque modification côté serveur. */
@@ -77,6 +83,8 @@ export interface QuestionRequete {
   estChoixMultiple?: boolean
   dureeQuestion?: number
   penalite?: number
+  /** V2 : paramètres tirés pour chaque copie (« a=2..9; b=1..5 »). */
+  parametres?: string
   choix?: ChoixApi[]
   casTests?: CasTestApi[]
 }
@@ -91,6 +99,10 @@ export interface EvaluationRequete {
   promotionIds: number[]
   /** V2 : l'épreuve se passe en plein écran (absent = non). */
   pleinEcranExige?: boolean
+  /** V2 : sujet propre à chaque copie. */
+  melangerQuestions?: boolean
+  melangerChoix?: boolean
+  nombreQuestionsTirees?: number
   questions: QuestionRequete[]
 }
 

@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Component;
 import sn.ept.eval.dto.soumission.*;
@@ -54,7 +55,8 @@ public class SoumissionMapper {
     private SoumissionDetailResponse versDetail(Soumission soumission, boolean toutesLesQuestions) {
         SoumissionDetailResponse resp = versDetailSansQuestions(soumission);
 
-        List<Question> questions = questionRepository.findByEvaluationIdOrderByOrdreAsc(soumission.getEvaluation().getId());
+        // V2 : sujet de la copie (questions tirées, ordre propre, textes calculés)
+        List<Question> questions = quizService.questionsDeLaCopie(soumission);
         Map<Long, ReponseEtudiant> reponsesParQuestion = reponseEtudiantRepository.findBySoumissionId(soumission.getId()).stream()
                 .collect(Collectors.toMap(r -> r.getQuestion().getId(), r -> r, (r1, r2) -> r1));
         List<QuestionQuiz> questionsQuiz = QuizService.questionsQuiz(questions);
@@ -75,7 +77,7 @@ public class SoumissionMapper {
 
         List<QuestionExamenDto> questionsDtos = new ArrayList<>();
         for (Question q : questions) {
-            questionsDtos.add(versQuestionExamen(q, reponsesParQuestion.get(q.getId())));
+            questionsDtos.add(versQuestionExamen(soumission, q, reponsesParQuestion.get(q.getId())));
         }
         resp.setQuestions(questionsDtos);
         return resp;
@@ -115,7 +117,7 @@ public class SoumissionMapper {
         return r;
     }
 
-    private QuestionExamenDto versQuestionExamen(Question question, ReponseEtudiant reponse) {
+    private QuestionExamenDto versQuestionExamen(Soumission soumission, Question question, ReponseEtudiant reponse) {
         // Une question déjà chargée en proxy dans la session (via une réponse) n'est pas une QuestionQCM pour
         // instanceof : sans déballage, la copie partirait sans ses choix ni ses cas de test
         Question q = (Question) Hibernate.unproxy(question);
@@ -124,7 +126,7 @@ public class SoumissionMapper {
             qDto.setDureeQuestion(quiz.getDureeQuestion());
         }
         qDto.setId(q.getId());
-        qDto.setEnonce(q.getEnonce());
+        qDto.setEnonce(Sujet.enonce(soumission, q));
         qDto.setOrdre(q.getOrdre());
         qDto.setPoints(q.getPoints());
         qDto.setType(q.getType());
@@ -132,8 +134,8 @@ public class SoumissionMapper {
         if (q instanceof QuestionQCM qQcm) {
             qDto.setEstChoixMultiple(qQcm.getEstChoixMultiple());
             qDto.setPenalite(qQcm.getPenalite());
-            qDto.setChoixPossibles(qQcm.getChoix().stream()
-                    .map(c -> new ChoixItemDto(c.getId(), c.getTexte()))
+            qDto.setChoixPossibles(Sujet.choix(soumission, qQcm).stream()
+                    .map(c -> new ChoixItemDto(c.getId(), Sujet.texteChoix(soumission, qQcm, c)))
                     .collect(Collectors.toList()));
         }
 

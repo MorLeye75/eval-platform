@@ -66,6 +66,9 @@ public class Soumission extends AuditableEntity {
     @Column(length = 36)
     private String sessionPassation;
 
+    /** V2 : graine du sujet de la copie (tirage, mélange, paramètres) ; null pour les copies d'avant la V2. */
+    private Long graineSujet;
+
     private Double noteFinale; // /noteFinale
 
     @OneToMany(mappedBy = "soumission", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -118,6 +121,9 @@ public class Soumission extends AuditableEntity {
 
     public String getFeedbackGeneral() { return feedbackGeneral; }
     public void setFeedbackGeneral(String feedbackGeneral) { this.feedbackGeneral = feedbackGeneral; }
+
+    public Long getGraineSujet() { return graineSujet; }
+    public void setGraineSujet(Long graineSujet) { this.graineSujet = graineSujet; }
 
     public String getSessionPassation() { return sessionPassation; }
     public void setSessionPassation(String sessionPassation) { this.sessionPassation = sessionPassation; }

@@ -17,6 +17,9 @@ public class EvaluationResponse {
     private String description;
     private Integer dureeStandard;
     private boolean pleinEcranExige;
+    private boolean melangerQuestions;
+    private boolean melangerChoix;
+    private Integer nombreQuestionsTirees;
     private LocalDateTime dateOuverture;
     private LocalDateTime dateFermeture;
     private StatutEvaluation statut;
@@ -40,6 +43,13 @@ public class EvaluationResponse {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public boolean isMelangerQuestions() { return melangerQuestions; }
+    public void setMelangerQuestions(boolean melangerQuestions) { this.melangerQuestions = melangerQuestions; }
+    public boolean isMelangerChoix() { return melangerChoix; }
+    public void setMelangerChoix(boolean melangerChoix) { this.melangerChoix = melangerChoix; }
+    public Integer getNombreQuestionsTirees() { return nombreQuestionsTirees; }
+    public void setNombreQuestionsTirees(Integer nombreQuestionsTirees) { this.nombreQuestionsTirees = nombreQuestionsTirees; }
 
     public boolean isPleinEcranExige() { return pleinEcranExige; }
     public void setPleinEcranExige(boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige; }

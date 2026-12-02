@@ -1,5 +1,6 @@
 package sn.ept.eval.service;
 
+import sn.ept.eval.service.sujet.Sujet;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import sn.ept.eval.dto.soumission.ReponseItemDto;
@@ -36,8 +37,9 @@ public class EnregistrementReponsesService {
         if (items == null || items.isEmpty()) {
             return 0;
         }
-        return enregistrer(soumission, items,
-                questionRepository.findByEvaluationIdOrderByOrdreAsc(soumission.getEvaluation().getId()));
+        // V2 : une question non tirée pour cette copie est refusée comme une question d'une autre évaluation
+        return enregistrer(soumission, items, Sujet.questionsDeLaCopie(soumission,
+                questionRepository.findByEvaluationIdOrderByOrdreAsc(soumission.getEvaluation().getId())));
     }
 
     /**
