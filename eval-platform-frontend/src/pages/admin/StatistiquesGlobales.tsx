@@ -72,7 +72,7 @@ export default function StatistiquesGlobales() {
           <CardTitle className="text-base font-bold">Statistiques par promotion</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau défilant horizontalement">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border">

@@ -61,10 +61,10 @@
   --secondary: oklch(0.96 0.01 210);
   --secondary-foreground: oklch(0.28 0.02 220);
   --muted: oklch(0.97 0.005 220);
-  --muted-foreground: oklch(0.55 0.02 220);
+  --muted-foreground: oklch(0.49 0.02 220); /* V2.1 : contraste 4,5:1 sur fonds gris (WCAG AA) */
   --accent: oklch(0.94 0.03 195);
   --accent-foreground: oklch(0.30 0.04 200);
-  --destructive: oklch(0.58 0.22 25);
+  --destructive: oklch(0.53 0.21 25); /* V2.1 : contraste 4,5:1 sur fond rouge pâle (WCAG AA) */
   --border: oklch(0.92 0.008 220);
   --input: oklch(0.92 0.008 220);
   --ring: oklch(0.52 0.09 195);

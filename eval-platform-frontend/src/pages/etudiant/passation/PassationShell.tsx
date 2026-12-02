@@ -137,7 +137,7 @@ export default function PassationShell({
         </div>
       )}
 
-      <Progress value={progression} className="h-2" />
+      <Progress value={progression} aria-label="Questions répondues" className="h-2" />
 
       {/* Question courante */}
       <Card className="rounded-2xl border-border/60 shadow-sm">

@@ -277,7 +277,7 @@ function Publies({ r }: { r: ResultatsCopie }) {
             <span className="pb-1 text-lg text-muted-foreground">/ {formatNote(total)}</span>
           </div>
 
-          <Progress value={pourcentage} className="h-2" />
+          <Progress value={pourcentage} aria-label="Note obtenue, en part du barème" className="h-2" />
 
           <p className="text-sm text-muted-foreground">
             {r.moyennePromotion !== null ? (

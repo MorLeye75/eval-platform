@@ -187,8 +187,9 @@ export default function InfosGenerales() {
 
           {/* Titre */}
           <div className="flex flex-col gap-1.5">
-            <Label>Titre <span className="text-destructive">*</span></Label>
+            <Label htmlFor="evaluation-titre">Titre <span className="text-destructive">*</span></Label>
             <Input
+              id="evaluation-titre"
               value={form.titre}
               onChange={(e) => set("titre", e.target.value)}
               placeholder="Ex : Algorithmique — exercice de code"
@@ -214,8 +215,9 @@ export default function InfosGenerales() {
           {/* Durée + Statut */}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label>Durée (minutes) <span className="text-destructive">*</span></Label>
+              <Label htmlFor="evaluation-duree">Durée (minutes) <span className="text-destructive">*</span></Label>
               <Input
+                id="evaluation-duree"
                 type="number"
                 min={5}
                 value={form.duree}
@@ -225,12 +227,12 @@ export default function InfosGenerales() {
               {errors.duree && <p className="text-xs text-destructive">{errors.duree}</p>}
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Statut initial</Label>
+              <Label id="evaluation-statut-libelle">Statut initial</Label>
               <Select
                 value={form.statut}
                 onValueChange={(v) => set("statut", v as StatutEvaluation)}
               >
-                <SelectTrigger className="rounded-xl">
+                <SelectTrigger className="rounded-xl" aria-labelledby="evaluation-statut-libelle">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -278,8 +280,9 @@ export default function InfosGenerales() {
           {/* Dates */}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label>Date d'ouverture <span className="text-destructive">*</span></Label>
+              <Label htmlFor="evaluation-ouverture">Date d'ouverture <span className="text-destructive">*</span></Label>
               <Input
+                id="evaluation-ouverture"
                 type="datetime-local"
                 value={form.dateOuverture}
                 onChange={(e) => set("dateOuverture", e.target.value)}
@@ -288,8 +291,9 @@ export default function InfosGenerales() {
               {errors.dateOuverture && <p className="text-xs text-destructive">{errors.dateOuverture}</p>}
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Date de fermeture <span className="text-destructive">*</span></Label>
+              <Label htmlFor="evaluation-fermeture">Date de fermeture <span className="text-destructive">*</span></Label>
               <Input
+                id="evaluation-fermeture"
                 type="datetime-local"
                 value={form.dateFermeture}
                 onChange={(e) => set("dateFermeture", e.target.value)}

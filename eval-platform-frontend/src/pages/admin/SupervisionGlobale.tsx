@@ -70,7 +70,7 @@ export default function SupervisionGlobale() {
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     {e.enseignant} · {e.nbCommences} / {e.nbAttendus} copies commencées · {e.nbSoumis} remise{e.nbSoumis > 1 ? "s" : ""}
                   </div>
-                  <Progress value={pct} className="mt-2 h-1.5" />
+                  <Progress value={pct} aria-label={`Copies commencées : ${e.titre}`} className="mt-2 h-1.5" />
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="text-xl font-extrabold">{pct}%</div>

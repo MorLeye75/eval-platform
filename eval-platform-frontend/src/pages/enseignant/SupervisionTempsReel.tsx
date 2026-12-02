@@ -138,7 +138,7 @@ export default function SupervisionTempsReel() {
               <span className="font-semibold">{s.nbSoumis} copie{s.nbSoumis > 1 ? "s" : ""} rendue{s.nbSoumis > 1 ? "s" : ""}</span>
               <span className="text-muted-foreground">{s.nbCommences} commencée{s.nbCommences > 1 ? "s" : ""} sur {s.nbAttendus} attendues</span>
             </div>
-            <Progress value={pct} className="h-2" />
+            <Progress value={pct} aria-label="Copies commencées" className="h-2" />
           </div>
           <span className="text-xl font-extrabold">{pct}%</span>
         </CardContent>

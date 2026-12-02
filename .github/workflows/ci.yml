@@ -172,7 +172,8 @@ jobs:
         working-directory: ./eval-platform-frontend
         run: npx playwright install --with-deps chromium
 
-      # Démarre le vrai backend et la version de production du front, puis joue le parcours étudiant
+      # Démarre le vrai backend et la version de production du front, puis joue le parcours étudiant, la réclamation
+      # (V2.1), l'affichage sur téléphone et l'audit d'accessibilité axe-core (WCAG 2.1 A et AA, ordinateur et téléphone)
       - name: Run End-to-End Tests
         working-directory: ./eval-platform-frontend
         run: npm run test:e2e

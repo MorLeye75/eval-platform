@@ -209,7 +209,7 @@ export default function PassationQuiz() {
         </div>
       )}
 
-      <Progress value={((etat.indexQuestion + 1) / etat.nbQuestions) * 100} className="h-2" />
+      <Progress value={((etat.indexQuestion + 1) / etat.nbQuestions) * 100} aria-label="Avancement du quiz" className="h-2" />
 
       {/* Question en cours */}
       <Card className="rounded-2xl border-border/60 shadow-sm">

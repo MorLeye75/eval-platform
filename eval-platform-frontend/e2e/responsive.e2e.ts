@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { PARTIEL, RESEAUX, copieEtudiant, evaluationEnseignant } from "./outils"
 
 /**
  * Affichage sur téléphone : aucune page ne doit être plus large que l'écran. Sinon le navigateur mobile affiche toute
@@ -33,10 +34,14 @@ async function verifierPages(page: Page, chemins: string[]) {
   expect(debordements, "pages plus larges que l'écran du téléphone").toEqual([])
 }
 
-test("étudiant : accueil, évaluations, notifications et profil tiennent dans l'écran", async ({ page }) => {
+test("étudiant : accueil, évaluations, résultats, notifications et profil tiennent dans l'écran", async ({ page, request }) => {
+  const copie = await copieEtudiant(request, PARTIEL)
   await connecter(page, "etudiant@ept.sn", "etudiant123")
   await verifierPages(page, ["/etudiant/dashboard", "/etudiant/evaluations", "/etudiant/notifications",
-    "/etudiant/profil", "/etudiant/performances"])
+    "/etudiant/profil", "/etudiant/performances", `/etudiant/resultats/${copie}`])
+  // V2.1 : le formulaire de réclamation ouvert tient aussi dans l'écran
+  await page.getByRole("button", { name: /Réclamer sur cette question/ }).first().click()
+  expect(await largeurDocument(page)).toBeLessThanOrEqual(LARGEUR_TELEPHONE)
 })
 
 /** Backend des tests de bout en bout (même port que playwright.config.ts). */
@@ -80,11 +85,13 @@ test("étudiant : l'écran d'épreuve tient dans l'écran", async ({ page, reque
   expect(await largeurDocument(page)).toBeLessThanOrEqual(LARGEUR_TELEPHONE)
 })
 
-test("enseignant : toutes les pages de l'espace tiennent dans l'écran", async ({ page }) => {
+test("enseignant : toutes les pages de l'espace tiennent dans l'écran", async ({ page, request }) => {
+  const reseaux = await evaluationEnseignant(request, RESEAUX)
   await connecter(page, "prof@ept.sn", "prof123")
   await verifierPages(page, ["/enseignant", "/enseignant/evaluations", "/enseignant/evaluations/creation",
     "/enseignant/evaluations/creation/questions", "/enseignant/statistiques", "/enseignant/supervision",
-    "/enseignant/validation-ia", "/enseignant/publication", "/enseignant/export", "/enseignant/notifications"])
+    "/enseignant/validation-ia", "/enseignant/publication", "/enseignant/export", "/enseignant/notifications",
+    "/enseignant/reclamations", `/enseignant/evaluations/${reseaux}/integrite`])
 })
 
 test("administrateur : toutes les pages de l'espace tiennent dans l'écran", async ({ page }) => {
