@@ -98,7 +98,7 @@ public class SupervisionService {
                 .map(a -> {
                     Etudiant e = a.getSoumission().getEtudiant();
                     return new AlerteSupervision(a.getId(), e.getId(), e.getPrenom() + " " + e.getNom(), a.getDescription(),
-                            a.getNiveau(), a.getDateDetection());
+                            a.getNiveau(), a.getDateDetection(), a.getType());
                 })
                 .toList();
 

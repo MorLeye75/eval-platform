@@ -22,6 +22,8 @@ export interface InfosGeneralesForm {
   dateFermeture: string  // format datetime-local (AAAA-MM-JJTHH:mm)
   statut: StatutEvaluation
   promotionIds: number[] // au moins une (GET /promotions)
+  /** V2 : l'épreuve se passe en plein écran (absent = non). */
+  pleinEcranExige?: boolean
 }
 
 export interface ChoixLocal {

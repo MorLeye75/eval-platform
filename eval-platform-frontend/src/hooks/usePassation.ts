@@ -3,13 +3,17 @@ import { useNavigate } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useExamTimer } from "@/hooks/useExamTimer"
 import { useAntiCheat } from "@/hooks/useAntiCheat"
+import { useSurveillance } from "@/hooks/useSurveillance"
 import { useAutoSave, lireTampon, viderTampon } from "@/hooks/useAutoSave"
 import {
   demarrerEpreuve,
   sauvegarderReponses,
   soumettreCopie,
   signalerChangementOnglet,
+  signalerCollage,
+  signalerEcranEtendu,
   estCopieVerrouillee,
+  estSessionRemplacee,
   memesReponses,
   messageErreur,
 } from "@/lib/passation"
@@ -64,6 +68,8 @@ export function usePassation<T>({
   const [soumissionEnCours, setSoumissionEnCours] = useState(false)
   const [erreurSoumission, setErreurSoumission] = useState<string | null>(null)
   const [avertissement, setAvertissement] = useState<string | null>(null)
+  // V2 : copie reprise dans un autre onglet ou appareil ; cette page ne peut plus agir tant qu'on ne la reprend pas ici
+  const [sessionRemplacee, setSessionRemplacee] = useState(false)
   const termine = useRef(false)
   // Refus du serveur déjà expliqué à l'étudiant : une nouvelle demande de remise part sans ces réponses
   const refusAnnonce = useRef(false)
@@ -72,6 +78,9 @@ export function usePassation<T>({
 
   const cleTampon = copie ? cleTamponCopie(copie.id) : undefined
   const enCours = copie?.statut === "EN_COURS"
+  const session = copie?.sessionPassation ?? null
+  // Session jointe seulement si le serveur en a donné une (appels identiques à ceux d'avant la V2 sinon)
+  const avecSession = session ? [session] : []
 
   const versReponsesRef = useRef(versReponses)
   const compterTraiteesRef = useRef(compterTraitees)
@@ -110,7 +119,7 @@ export function usePassation<T>({
     useAutoSave({
       data: reponses,
       onSave: async (donnees, versionAttendue) => {
-        const r = await sauvegarderReponses(copie!.id, versReponsesRef.current(donnees), versionAttendue)
+        const r = await sauvegarderReponses(copie!.id, versReponsesRef.current(donnees), versionAttendue, ...avecSession)
         // Le serveur fait foi : tiers-temps accordé pendant l'épreuve, horloge du PC décalée
         if (typeof r.tempsRestantSecondes === "number") recaler(r.tempsRestantSecondes)
         return { dateSauvegarde: r.dateSauvegarde, version: r.versionReponses }
@@ -125,6 +134,8 @@ export function usePassation<T>({
         )
         refetch()
       },
+      // V2 : copie reprise ailleurs : la saisie s'arrête ici, les réponses restent dans le tampon
+      onSessionRemplacee: () => setSessionRemplacee(true),
       // Sauvegarde enregistrée dont la réponse s'est perdue (délai dépassé, coupure) : le 409 qui suit n'est pas
       // un conflit si le serveur contient l'un de ces envois. Relue par la reprise, qui ne modifie pas la copie.
       verifierEnvoiPerdu: async (envois) => {
@@ -135,7 +146,7 @@ export function usePassation<T>({
         const index = envois.findIndex((e) => memesReponses(versReponsesRef.current(e), reponsesServeur, ids))
         return index < 0 ? null : { version: serveur.versionReponses, index }
       },
-      enabled: pret && enCours,
+      enabled: pret && enCours && !sessionRemplacee,
     })
 
   // Refus levé (contenu corrigé et enregistré) : un nouveau refus sera de nouveau expliqué avant la remise
@@ -190,6 +201,11 @@ export function usePassation<T>({
     // Les modifications des dernières secondes partent avant que la copie soit figée
     const sauvegarde = await sauvegarderMaintenant()
     if (sauvegarde === "verrouillee") return
+    if (sauvegarde === "session") {
+      // L'autre session remettra la copie (ou le serveur la clôturera) ; ici, l'étudiant choisit de reprendre
+      setSoumissionEnCours(false)
+      return
+    }
     if (sauvegarde === "conflit" && fin === "confirmation") {
       // La copie vient d'être rechargée : l'étudiant vérifie ses réponses avant de soumettre
       setErreurSoumission(
@@ -218,10 +234,13 @@ export function usePassation<T>({
     // Fin du chrono : soumission quoi qu'il arrive, seules les réponses déjà enregistrées sur le serveur sont garanties
 
     try {
-      const dateRemise = await soumettreCopie(copie.id)
+      const dateRemise = await soumettreCopie(copie.id, ...avecSession)
       quitter(fin, dateRemise)
     } catch (err) {
-      if (estCopieVerrouillee(err)) {
+      if (estSessionRemplacee(err)) {
+        setSessionRemplacee(true)
+        setSoumissionEnCours(false)
+      } else if (estCopieVerrouillee(err)) {
         // DS-01 cas critique : temps dépassé au-delà de la marge, copie figée par le serveur
         quitter("expiration")
       } else if (fin === "expiration") {
@@ -250,6 +269,25 @@ export function usePassation<T>({
     },
   })
 
+  // V2 : plein écran exigé, collage venu de l'extérieur, écran étendu (indices pour l'enseignant)
+  const surveillanceActive = pret && enCours && !soumissionEnCours && !sessionRemplacee
+  const { pleinEcranRequis, entrerPleinEcran } = useSurveillance({
+    actif: surveillanceActive,
+    pleinEcranExige: !!copie?.pleinEcranExige,
+    seuilCollage: copie?.seuilCollage ?? 30,
+    // Sortie du plein écran : comptée comme un changement d'onglet (même compteur, mêmes seuils d'alerte)
+    onSortiePleinEcran: () => {
+      if (!copie) return
+      signalerChangementOnglet(copie.id).then(setChangementsOnglet).catch(() => {})
+    },
+    onCollageExterne: (longueur, questionId) => {
+      if (copie) signalerCollage(copie.id, longueur, questionId).catch(() => {})
+    },
+    onEcranEtendu: () => {
+      if (copie) signalerEcranEtendu(copie.id).catch(() => {})
+    },
+  })
+
   let erreur: string | null = null
   if (!evaluationId) erreur = "Évaluation introuvable."
   else if (error) erreur = messageErreur(error, "Impossible de charger votre copie.")
@@ -273,6 +311,21 @@ export function usePassation<T>({
     avertissement,
     changementsOnglet,
     sauvegarderMaintenant,
+    /** V2 : la copie a été reprise dans une autre session ; cette page est bloquée jusqu'à « Continuer ici ». */
+    sessionRemplacee,
+    /** V2 : reprend la copie dans cet onglet (l'autre session est coupée, l'enseignant en est averti). */
+    reprendreIci: () => {
+      setSessionRemplacee(false)
+      refetch()
+    },
+    /** V2 : un refus SESSION_REMPLACEE reçu ailleurs (quiz : question suivante). */
+    marquerSessionRemplacee: () => setSessionRemplacee(true),
+    /** V2 : plein écran exigé et pas en plein écran : l'épreuve est masquée. */
+    pleinEcranRequis,
+    entrerPleinEcran,
+    pleinEcranExige: !!copie?.pleinEcranExige,
+    /** Session de cet onglet, à joindre aux appels de la passation. */
+    session,
     /** Remplace la copie par celle renvoyée par le serveur (quiz : question suivante). */
     remplacerCopie: (nouvelle: CopieEnCours) => queryClient.setQueryData(["passation", evaluationId], nouvelle),
   }

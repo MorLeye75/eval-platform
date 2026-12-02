@@ -184,6 +184,12 @@ export interface CopieEnCours {
   nbChangementsOnglet: number
   questions: QuestionExamen[]
   quiz?: EtatQuiz | null
+  /** V2 : session (onglet) autorisée à composer, renvoyée dans l'en-tête X-Session-Passation. */
+  sessionPassation?: string | null
+  /** V2 : l'épreuve se passe en plein écran. */
+  pleinEcranExige?: boolean
+  /** V2 : longueur à partir de laquelle un collage venu de l'extérieur est signalé. */
+  seuilCollage?: number | null
 }
 
 export interface SauvegardeResponse {

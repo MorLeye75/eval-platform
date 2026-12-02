@@ -62,6 +62,10 @@ public class Soumission extends AuditableEntity {
     @Column(nullable = false)
     private Integer nbChangementsOnglet = 0;
 
+    /** V2 : identifiant de la seule session (onglet) autorisée à composer ; remplacé si la copie est ouverte ailleurs. */
+    @Column(length = 36)
+    private String sessionPassation;
+
     private Double noteFinale; // /noteFinale
 
     @OneToMany(mappedBy = "soumission", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -114,6 +118,9 @@ public class Soumission extends AuditableEntity {
 
     public String getFeedbackGeneral() { return feedbackGeneral; }
     public void setFeedbackGeneral(String feedbackGeneral) { this.feedbackGeneral = feedbackGeneral; }
+
+    public String getSessionPassation() { return sessionPassation; }
+    public void setSessionPassation(String sessionPassation) { this.sessionPassation = sessionPassation; }
 
     public Integer getNbChangementsOnglet() { return nbChangementsOnglet; }
     public void setNbChangementsOnglet(Integer nbChangementsOnglet) { this.nbChangementsOnglet = nbChangementsOnglet; }

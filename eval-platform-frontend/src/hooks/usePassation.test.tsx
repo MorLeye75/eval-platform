@@ -323,3 +323,43 @@ describe("usePassation : remise avec des réponses refusées par le serveur (400
     expect(navigate).toHaveBeenCalledWith("/examen/7/confirmation", expect.anything())
   })
 })
+
+describe("V2 — usePassation : une seule session active par copie", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    navigate.mockReset()
+    vi.mocked(demarrerEpreuve).mockResolvedValue({ ...COPIE, sessionPassation: "s-a" })
+  })
+  afterEach(() => {
+    cleanup()
+    vi.mocked(soumettreCopie).mockReset()
+    vi.mocked(demarrerEpreuve).mockReset()
+  })
+
+  it("la session de l'onglet accompagne la remise", async () => {
+    vi.mocked(soumettreCopie).mockResolvedValue("2026-12-02T10:00:00")
+    const { result } = monter()
+    await waitFor(() => expect(result.current.chargement).toBe(false))
+    await act(async () => {
+      await result.current.soumettre()
+    })
+    expect(soumettreCopie).toHaveBeenCalledWith(12, "s-a")
+  })
+
+  it("remise refusée (409 SESSION_REMPLACEE) : page bloquée, pas de sortie de l'épreuve ; « Continuer ici » reprend la copie", async () => {
+    vi.mocked(soumettreCopie).mockRejectedValue(conflit("SESSION_REMPLACEE"))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.chargement).toBe(false))
+    await act(async () => {
+      await result.current.soumettre()
+    })
+    expect(result.current.sessionRemplacee).toBe(true)
+    expect(navigate).not.toHaveBeenCalled()
+    expect(result.current.erreurSoumission).toBeNull()
+
+    vi.mocked(demarrerEpreuve).mockResolvedValue({ ...COPIE, sessionPassation: "s-b" })
+    act(() => result.current.reprendreIci())
+    await waitFor(() => expect(result.current.session).toBe("s-b"))
+    expect(result.current.sessionRemplacee).toBe(false)
+  })
+})

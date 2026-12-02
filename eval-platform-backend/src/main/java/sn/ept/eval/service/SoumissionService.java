@@ -1,5 +1,7 @@
 package sn.ept.eval.service;
 
+import java.util.UUID;
+import sn.ept.eval.exception.SessionRemplaceeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -67,6 +69,20 @@ public class SoumissionService {
      * même après la fermeture de l'évaluation ; les conditions d'ouverture ne s'appliquent qu'à la création.
      */
     public SoumissionDetailResponse demarrerOuReprendre(Long evaluationId, String userEmail) {
+        return demarrerOuReprendre(evaluationId, userEmail, null, false);
+    }
+
+    /**
+     * V2 : démarrage ou reprise depuis un onglet. {@code session} est l'identifiant que cet onglet a reçu (en-tête
+     * X-Session-Passation, null au premier chargement). Même identifiant : rechargement de la page, rien ne change.
+     * Sinon la copie est reprise ici : nouvel identifiant, l'ancienne session est coupée (409 SESSION_REMPLACEE à sa
+     * prochaine action) et, si elle existait, une alerte SESSION_MULTIPLE est levée.
+     */
+    public SoumissionDetailResponse demarrerOuReprendre(Long evaluationId, String userEmail, String session) {
+        return demarrerOuReprendre(evaluationId, userEmail, session, true);
+    }
+
+    private SoumissionDetailResponse demarrerOuReprendre(Long evaluationId, String userEmail, String session, boolean gererSession) {
         Etudiant etudiant = soumissionAccesService.etudiantConnecte(userEmail);
         // Verrou partagé avant tout contrôle : une dépublication en cours (DS-04, FOR UPDATE) est attendue, et son
         // statut BROUILLON est vu ; sans lui, la copie serait créée sur l'évaluation repassée en brouillon
@@ -117,7 +133,41 @@ public class SoumissionService {
             log.info("Création d'une nouvelle soumission ID={} pour l'étudiant {}", soumission.getId(), userEmail);
         }
 
-        return soumissionMapper.versDetail(soumission);
+        SoumissionDetailResponse reponse = completer(soumissionMapper.versDetail(soumission), soumission);
+        reponse.setSessionPassation(gererSession ? attribuerSession(soumission, session) : soumission.getSessionPassation());
+        return reponse;
+    }
+
+    /** Session de l'onglet qui compose : gardée si c'est la même, sinon remplacée (et signalée s'il y en avait une). */
+    private String attribuerSession(Soumission soumission, String session) {
+        String actuelle = soumission.getSessionPassation();
+        if (session != null && session.equals(actuelle)) {
+            return actuelle;
+        }
+        String nouvelle = UUID.randomUUID().toString();
+        if (actuelle != null) {
+            antiTricheService.signalerSessionMultiple(soumission);
+            log.warn("[Anti-Triche] Copie ID={} reprise dans une autre session", soumission.getId());
+        }
+        soumission.setSessionPassation(nouvelle);
+        soumissionRepository.save(soumission);
+        return nouvelle;
+    }
+
+    /** Refuse une action venue d'une session remplacée. Sans identifiant (anciens clients, outils) : pas de contrôle. */
+    private static void verifierSession(Soumission soumission, String session) {
+        if (session != null && !session.isBlank() && soumission.getSessionPassation() != null
+                && !session.equals(soumission.getSessionPassation())) {
+            throw new SessionRemplaceeException("Cette copie a été ouverte dans un autre onglet ou sur un autre appareil. "
+                    + "Rechargez la page pour continuer ici.");
+        }
+    }
+
+    /** V2 : règles d'anti-triche annoncées à l'étudiant (plein écran exigé, seuil de collage signalé). */
+    private SoumissionDetailResponse completer(SoumissionDetailResponse reponse, Soumission soumission) {
+        reponse.setPleinEcranExige(Boolean.TRUE.equals(soumission.getEvaluation().getPleinEcranExige()));
+        reponse.setSeuilCollage(antiTricheService.seuilCollage());
+        return reponse;
     }
 
     /** Conditions pour créer une copie : évaluation publiée ou en cours, entre ses dates d'ouverture et de fermeture. */
@@ -137,8 +187,14 @@ public class SoumissionService {
      * Sauvegarde automatique des réponses (conforme au Diagramme de Séquence 2).
      */
     public SauvegardeResponse sauvegarderReponses(Long soumissionId, SauvegardeReponsesRequest request, String userEmail) {
+        return sauvegarderReponses(soumissionId, request, userEmail, null);
+    }
+
+    /** V2 : sauvegarde depuis l'onglet {@code session} ; refusée (409 SESSION_REMPLACEE) si la copie a été reprise ailleurs. */
+    public SauvegardeResponse sauvegarderReponses(Long soumissionId, SauvegardeReponsesRequest request, String userEmail, String session) {
         Etudiant etudiant = soumissionAccesService.etudiantConnecte(userEmail);
         Soumission soumission = soumissionAccesService.copieVerrouilleeDeLEtudiant(soumissionId, etudiant);
+        if (soumission.getStatut() == StatutSoumission.EN_COURS) verifierSession(soumission, session);
 
         // 1. Vérifie statut == EN_COURS
         if (soumission.getStatut() != StatutSoumission.EN_COURS) {
@@ -188,12 +244,19 @@ public class SoumissionService {
      */
     @Transactional(noRollbackFor = TempsEcouleException.class)
     public SoumissionResponse soumettreCopie(Long soumissionId, String userEmail) {
+        return soumettreCopie(soumissionId, userEmail, null);
+    }
+
+    /** V2 : remise depuis l'onglet {@code session} ; refusée (409 SESSION_REMPLACEE) si la copie a été reprise ailleurs. */
+    @Transactional(noRollbackFor = TempsEcouleException.class)
+    public SoumissionResponse soumettreCopie(Long soumissionId, String userEmail, String session) {
         Etudiant etudiant = soumissionAccesService.etudiantConnecte(userEmail);
         Soumission soumission = soumissionAccesService.copieVerrouilleeDeLEtudiant(soumissionId, etudiant);
 
         if (soumission.getStatut() != StatutSoumission.EN_COURS) {
             return soumissionMapper.versResponse(soumission, "Cette copie a déjà été transmise.");
         }
+        verifierSession(soumission, session);
 
         LocalDateTime now = tempsEpreuveService.maintenant();
         LocalDateTime finEpreuve = finEpreuve(soumission);
@@ -235,11 +298,16 @@ public class SoumissionService {
      * n'avance pas deux fois) et renvoie la copie sur sa nouvelle question.
      */
     public SoumissionDetailResponse passerQuestionSuivante(Long soumissionId, int indexActuel, String userEmail) {
+        return passerQuestionSuivante(soumissionId, indexActuel, userEmail, null);
+    }
+
+    public SoumissionDetailResponse passerQuestionSuivante(Long soumissionId, int indexActuel, String userEmail, String session) {
         Etudiant etudiant = soumissionAccesService.etudiantConnecte(userEmail);
         Soumission soumission = soumissionAccesService.copieVerrouilleeDeLEtudiant(soumissionId, etudiant);
         if (soumission.getStatut() != StatutSoumission.EN_COURS) {
             throw new SoumissionNonModifiableException("Action rejetée : la copie a déjà été soumise ou verrouillée.");
         }
+        verifierSession(soumission, session);
         List<QuestionQuiz> questionsQuiz = quizService.questionsQuiz(soumission);
         if (tempsEpreuveService.estDepassee(tempsEpreuveService.finEpreuve(soumission, questionsQuiz))) {
             throw new TempsEcouleException("Action rejetée : temps imparti expiré.");
@@ -248,7 +316,9 @@ public class SoumissionService {
             throw new IllegalArgumentException("Cette évaluation n'est pas un quiz chronométré.");
         }
         quizService.passerALaSuivante(soumission, questionsQuiz, indexActuel);
-        return soumissionMapper.versDetail(soumission);
+        SoumissionDetailResponse reponse = completer(soumissionMapper.versDetail(soumission), soumission);
+        reponse.setSessionPassation(soumission.getSessionPassation());
+        return reponse;
     }
 
     /**
@@ -266,7 +336,8 @@ public class SoumissionService {
             return soumissionMapper.versDetailSansQuestions(soumission);
         }
         // Enseignant ou administrateur : toute la copie, même d'un quiz (sa question en cours ne concerne que l'étudiant)
-        return consulteeParSonEtudiant ? soumissionMapper.versDetail(soumission) : soumissionMapper.versDetailComplet(soumission);
+        return consulteeParSonEtudiant ? completer(soumissionMapper.versDetail(soumission), soumission)
+                : soumissionMapper.versDetailComplet(soumission);
     }
 
     /** Fin de l'épreuve de cette copie : durée effective, fermeture et, pour un quiz, fin de sa dernière question. */

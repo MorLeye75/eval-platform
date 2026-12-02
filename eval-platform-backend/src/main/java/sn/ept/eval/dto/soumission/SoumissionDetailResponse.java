@@ -19,6 +19,12 @@ public class SoumissionDetailResponse {
     private Integer dureeMinutes;
     private Long tempsRestantSecondes;
     private Integer nbChangementsOnglet;
+    /** V2 : session (onglet) autorisée à composer, à renvoyer dans l'en-tête X-Session-Passation. */
+    private String sessionPassation;
+    /** V2 : l'épreuve se passe en plein écran. */
+    private boolean pleinEcranExige;
+    /** V2 : longueur à partir de laquelle un collage venu de l'extérieur est signalé. */
+    private Integer seuilCollage;
     private List<QuestionExamenDto> questions = new ArrayList<>();
     /** Quiz chronométré seulement : position dans le quiz (les questions ne contiennent que celle en cours). */
     private EtatQuizDto quiz;
@@ -54,6 +60,13 @@ public class SoumissionDetailResponse {
 
     public Long getTempsRestantSecondes() { return tempsRestantSecondes; }
     public void setTempsRestantSecondes(Long tempsRestantSecondes) { this.tempsRestantSecondes = tempsRestantSecondes; }
+
+    public String getSessionPassation() { return sessionPassation; }
+    public void setSessionPassation(String sessionPassation) { this.sessionPassation = sessionPassation; }
+    public boolean isPleinEcranExige() { return pleinEcranExige; }
+    public void setPleinEcranExige(boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige; }
+    public Integer getSeuilCollage() { return seuilCollage; }
+    public void setSeuilCollage(Integer seuilCollage) { this.seuilCollage = seuilCollage; }
 
     public Integer getNbChangementsOnglet() { return nbChangementsOnglet; }
     public void setNbChangementsOnglet(Integer nbChangementsOnglet) { this.nbChangementsOnglet = nbChangementsOnglet; }

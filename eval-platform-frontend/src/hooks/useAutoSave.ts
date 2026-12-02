@@ -4,11 +4,12 @@ import {
   estErreurReseau,
   estRequeteRefusee,
   estVersionObsolete,
+  estSessionRemplacee,
   formatHeure,
   messageErreur,
 } from "@/lib/passation"
 
-export type ResultatSauvegarde = "ok" | "verrouillee" | "conflit" | "refusee" | "echec"
+export type ResultatSauvegarde = "ok" | "verrouillee" | "conflit" | "refusee" | "echec" | "session"
 
 /** Réponse du serveur à une sauvegarde réussie. */
 export interface SauvegardeConfirmee {
@@ -33,6 +34,8 @@ interface UseAutoSaveOptions<T> {
   onVerrouillage?: () => void
   /** Le serveur refuse la sauvegarde : copie enregistrée entre-temps ailleurs (409 VERSION_OBSOLETE). */
   onConflit?: () => void
+  /** V2 : la copie a été ouverte dans un autre onglet ou appareil (409 SESSION_REMPLACEE) ; réponses gardées dans le tampon. */
+  onSessionRemplacee?: () => void
   /**
    * Après un 409 VERSION_OBSOLETE qui suit des envois restés sans réponse (délai dépassé, coupure) : le serveur
    * contient-il l'un de ces envois ? Résout avec sa version et l'indice de l'envoi trouvé, sinon null.
@@ -131,6 +134,7 @@ export function useAutoSave<T>({
   cleTampon,
   onVerrouillage,
   onConflit,
+  onSessionRemplacee,
   verifierEnvoiPerdu,
   enabled = true,
 }: UseAutoSaveOptions<T>) {
@@ -143,6 +147,7 @@ export function useAutoSave<T>({
   const onSaveRef = useRef(onSave)
   const onVerrouillageRef = useRef(onVerrouillage)
   const onConflitRef = useRef(onConflit)
+  const onSessionRemplaceeRef = useRef(onSessionRemplacee)
   const verifierEnvoiPerduRef = useRef(verifierEnvoiPerdu)
   // Envois restés sans réponse depuis la dernière sauvegarde confirmée (le serveur a pu les enregistrer)
   const envoisIncertains = useRef<{ donnees: T; serialise: string }[]>([])
@@ -161,6 +166,7 @@ export function useAutoSave<T>({
     onSaveRef.current = onSave
     onVerrouillageRef.current = onVerrouillage
     onConflitRef.current = onConflit
+    onSessionRemplaceeRef.current = onSessionRemplacee
     verifierEnvoiPerduRef.current = verifierEnvoiPerdu
     cleTamponRef.current = cleTampon
   })
@@ -193,6 +199,12 @@ export function useAutoSave<T>({
       if (estCopieVerrouillee(err)) {
         onVerrouillageRef.current?.()
         return "verrouillee"
+      }
+      // V2 : copie reprise dans un autre onglet ou appareil : rien n'est perdu, les réponses restent dans le tampon
+      if (estSessionRemplacee(err)) {
+        if (cleTamponRef.current) ecrireTampon(cleTamponRef.current, tamponCourant(dataRef.current))
+        onSessionRemplaceeRef.current?.()
+        return "session"
       }
       // Les réponses les plus récentes (celles tapées pendant l'envoi comprises) sont gardées, pas celles envoyées
       if (estVersionObsolete(err)) {

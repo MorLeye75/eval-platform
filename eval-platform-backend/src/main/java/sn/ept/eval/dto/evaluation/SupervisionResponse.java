@@ -19,5 +19,5 @@ public record SupervisionResponse(
                                     int nbChangementsOnglet, int nbAlertes) {}
 
     public record AlerteSupervision(Long id, Long etudiantId, String etudiant, String description, NiveauAlerte niveau,
-                                    LocalDateTime date) {}
+                                    LocalDateTime date, sn.ept.eval.model.enums.TypeAlerte type) {}
 }

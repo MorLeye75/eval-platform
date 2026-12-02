@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AxiosError, type AxiosResponse } from "axios"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -53,6 +53,9 @@ function afficher(chemin: string) {
 
 const brouillonGarde = () => JSON.parse(sessionStorage.getItem(CLE_BROUILLON_EVALUATION) ?? "null")
 
+/** Cases des promotions seulement (la section « Surveillance » a aussi une case, V2). */
+const promotions = () => screen.getByRole("group", { name: /Promotions concernées/ })
+
 describe("étape 1 de l'assistant : promotions et chargement d'une évaluation à modifier (DS-03)", () => {
   beforeEach(() => {
     sessionStorage.clear()
@@ -70,7 +73,7 @@ describe("étape 1 de l'assistant : promotions et chargement d'une évaluation �
     expect(await screen.findByText("DIC2 Informatique")).toBeTruthy()
     expect(screen.getByText("2025/2026 · 38 étudiants")).toBeTruthy()
     expect(screen.getByText("2025/2026 · 1 étudiant")).toBeTruthy()
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2)
+    expect(within(promotions()).getAllByRole("checkbox")).toHaveLength(2)
   })
 
   it("on ne peut pas passer à l'étape suivante sans promotion", async () => {
@@ -86,7 +89,8 @@ describe("étape 1 de l'assistant : promotions et chargement d'une évaluation �
 
   it("cocher puis décocher une promotion met à jour le brouillon conservé", async () => {
     afficher("/enseignant/evaluations/creation")
-    const cases = await screen.findAllByRole("checkbox")
+    await screen.findByText("DIC2 Informatique")
+    const cases = within(promotions()).getAllByRole("checkbox")
 
     fireEvent.click(cases[0])
     await waitFor(() => expect(brouillonGarde().infos.promotionIds).toEqual([1]))
@@ -115,7 +119,8 @@ describe("étape 1 de l'assistant : promotions et chargement d'une évaluation �
     expect(await screen.findByDisplayValue("Réseaux — contrôle")).toBeTruthy()
     expect(screen.getByDisplayValue("90")).toBeTruthy()
     expect(screen.getByDisplayValue("2030-01-10T12:30")).toBeTruthy()
-    const [dic2, dic1] = await screen.findAllByRole("checkbox")
+    await screen.findByText("DIC2 Informatique")
+    const [dic2, dic1] = within(promotions()).getAllByRole("checkbox")
     await waitFor(() => expect(dic2.getAttribute("aria-checked")).toBe("true"))
     expect(dic1.getAttribute("aria-checked")).toBe("false")
     expect(vi.mocked(detailEvaluationEnseignant).mock.calls[0][0]).toBe(5)
@@ -171,5 +176,16 @@ describe("étape 1 de l'assistant : promotions et chargement d'une évaluation �
 
     terminer(DETAIL)
     await waitFor(() => expect(brouillonGarde()?.infos.titre).toBe("Réseaux — contrôle"))
+  })
+})
+
+describe("V2 — surveillance : plein écran exigé", () => {
+  afterEach(() => cleanup())
+
+  it("la case « Exiger le plein écran » met à jour le brouillon conservé", async () => {
+    afficher("/enseignant/evaluations/creation")
+    await screen.findByText("DIC2 Informatique")
+    fireEvent.click(within(screen.getByRole("group", { name: "Surveillance" })).getByRole("checkbox"))
+    await waitFor(() => expect(brouillonGarde().infos.pleinEcranExige).toBe(true))
   })
 })

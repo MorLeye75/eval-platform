@@ -1,5 +1,6 @@
 package sn.ept.eval.controller;
 
+import sn.ept.eval.dto.soumission.SignalementRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -27,6 +28,9 @@ import java.util.Map;
 @RequestMapping("/soumissions")
 @Tag(name = "Soumissions", description = "Endpoints de passation d'examen : sauvegarde périodique (DS-02), soumission finale (DS-01) et anti-triche")
 public class SoumissionController {
+
+    /** V2 : identifiant de la session de passation (onglet) qui compose, reçu au démarrage. */
+    public static final String EN_TETE_SESSION = "X-Session-Passation";
 
     private final SoumissionService soumissionService;
     private final AntiTricheService antiTricheService;
@@ -69,8 +73,9 @@ public class SoumissionController {
     @PreAuthorize("hasRole('ETUDIANT')")
     public ResponseEntity<SoumissionDetailResponse> demarrerOuReprendre(
             @PathVariable Long evaluationId,
+            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        SoumissionDetailResponse response = soumissionService.demarrerOuReprendre(evaluationId, authentication.getName());
+        SoumissionDetailResponse response = soumissionService.demarrerOuReprendre(evaluationId, authentication.getName(), session);
         return ResponseEntity.ok(response);
     }
 
@@ -82,8 +87,9 @@ public class SoumissionController {
     public ResponseEntity<SoumissionDetailResponse> questionSuivante(
             @PathVariable Long id,
             @Valid @RequestBody QuizSuivanteRequest request,
+            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        return ResponseEntity.ok(soumissionService.passerQuestionSuivante(id, request.indexActuel(), authentication.getName()));
+        return ResponseEntity.ok(soumissionService.passerQuestionSuivante(id, request.indexActuel(), authentication.getName(), session));
     }
 
     /**
@@ -129,8 +135,9 @@ public class SoumissionController {
     public ResponseEntity<SauvegardeResponse> sauvegarder(
             @PathVariable Long id,
             @Valid @RequestBody SauvegardeReponsesRequest request,
+            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        SauvegardeResponse response = soumissionService.sauvegarderReponses(id, request, authentication.getName());
+        SauvegardeResponse response = soumissionService.sauvegarderReponses(id, request, authentication.getName(), session);
         return ResponseEntity.ok(response);
     }
 
@@ -171,8 +178,9 @@ public class SoumissionController {
     @PreAuthorize("hasRole('ETUDIANT')")
     public ResponseEntity<SoumissionResponse> soumettre(
             @PathVariable Long id,
+            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        SoumissionResponse response = soumissionService.soumettreCopie(id, authentication.getName());
+        SoumissionResponse response = soumissionService.soumettreCopie(id, authentication.getName(), session);
         return ResponseEntity.ok(response);
     }
 
@@ -203,6 +211,18 @@ public class SoumissionController {
         int nb = antiTricheService.enregistrerChangementOnglet(id, authentication.getName());
         // Compteur du serveur : le front l'affiche tel quel (il survit à un rechargement de la page)
         return ResponseEntity.ok(Map.of("message", "Événement enregistré.", "nbChangementsOnglet", nb));
+    }
+
+    /** V2 : signalement anti-triche du navigateur (collage venu de l'extérieur, écran étendu). Jamais le texte collé. */
+    @PostMapping("/{id}/signalements")
+    @PreAuthorize("hasRole('ETUDIANT')")
+    @Operation(summary = "Anti-triche (V2) : collage venu de l'extérieur ou écran étendu",
+            description = "Collage signalé à partir du seuil fixé par l'administrateur (au plus 20 par copie) ; écran étendu une fois par copie. Ignoré si la copie n'est plus en cours.")
+    public ResponseEntity<Map<String, Object>> signaler(
+            @PathVariable Long id,
+            @Valid @RequestBody SignalementRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(Map.of("signale", antiTricheService.signaler(id, request, authentication.getName())));
     }
 
     /**

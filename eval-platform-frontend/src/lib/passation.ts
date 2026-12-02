@@ -14,11 +14,41 @@ export const TAILLE_MAX_CODE = 50_000
 /** « 20 000 » : nombre lisible pour les messages de limite. */
 export const formatNombre = (n: number) => n.toLocaleString("fr-FR").replace(/\s/g, " ")
 
+// ---------------------------------------------------------------- V2 : une seule session active par copie
+// Chaque onglet reçoit du serveur un identifiant de session, gardé dans sessionStorage (propre à l'onglet, conservé par
+// un rechargement) et renvoyé dans l'en-tête X-Session-Passation. Si la copie est ouverte ailleurs, le serveur coupe
+// l'ancienne session : ses actions sont refusées (409 SESSION_REMPLACEE) et l'enseignant reçoit une alerte.
+
+const EN_TETE_SESSION = "X-Session-Passation"
+const cleSession = (evaluationId: string) => `session-passation-${evaluationId}`
+
+function lireSession(evaluationId: string): string | null {
+  try {
+    return sessionStorage.getItem(cleSession(evaluationId))
+  } catch {
+    return null
+  }
+}
+
+function ecrireSession(evaluationId: string, session: string | null | undefined) {
+  if (!session) return
+  try {
+    sessionStorage.setItem(cleSession(evaluationId), session)
+  } catch {
+    // stockage indisponible (navigation privée stricte) : un rechargement comptera comme une nouvelle session
+  }
+}
+
+function avecSession(session: string | null | undefined) {
+  return session ? { headers: { [EN_TETE_SESSION]: session } } : undefined
+}
+
 /** Démarre la copie, ou reprend celle qui existe déjà (questions et réponses enregistrées). */
 export async function demarrerEpreuve(evaluationId: string) {
-  const { data } = await api.post<CopieEnCours>(
-    `/soumissions/evaluations/${evaluationId}/demarrer`
-  )
+  const url = `/soumissions/evaluations/${evaluationId}/demarrer`
+  const session = lireSession(evaluationId)
+  const { data } = session ? await api.post<CopieEnCours>(url, undefined, avecSession(session)) : await api.post<CopieEnCours>(url)
+  ecrireSession(evaluationId, data?.sessionPassation)
   return data
 }
 
@@ -26,25 +56,43 @@ export async function demarrerEpreuve(evaluationId: string) {
 export async function sauvegarderReponses(
   soumissionId: number,
   reponses: ReponseItem[],
-  versionAttendue: number | null
+  versionAttendue: number | null,
+  session?: string | null
 ) {
-  const { data } = await api.put<SauvegardeResponse>(
-    `/soumissions/${soumissionId}/sauvegarder`,
-    { reponses, versionAttendue }
-  )
+  const url = `/soumissions/${soumissionId}/sauvegarder`
+  const corps = { reponses, versionAttendue }
+  const { data } = session
+    ? await api.put<SauvegardeResponse>(url, corps, avecSession(session))
+    : await api.put<SauvegardeResponse>(url, corps)
   return data
 }
 
 /** DS-01 : POST /soumissions/{id}/soumettre. Renvoie l'heure de remise enregistrée par le serveur. */
-export async function soumettreCopie(soumissionId: number) {
-  const { data } = await api.post<{ dateRemise: string | null }>(`/soumissions/${soumissionId}/soumettre`)
+export async function soumettreCopie(soumissionId: number, session?: string | null) {
+  const url = `/soumissions/${soumissionId}/soumettre`
+  const { data } = session
+    ? await api.post<{ dateRemise: string | null }>(url, undefined, avecSession(session))
+    : await api.post<{ dateRemise: string | null }>(url)
   return data?.dateRemise ?? null
 }
 
 /** Quiz chronométré : passe à la question suivante si la copie est encore sur `indexActuel` (renvoie la copie). */
-export async function questionQuizSuivante(soumissionId: number, indexActuel: number) {
-  const { data } = await api.post<CopieEnCours>(`/soumissions/${soumissionId}/quiz/suivante`, { indexActuel })
+export async function questionQuizSuivante(soumissionId: number, indexActuel: number, session?: string | null) {
+  const url = `/soumissions/${soumissionId}/quiz/suivante`
+  const { data } = session
+    ? await api.post<CopieEnCours>(url, { indexActuel }, avecSession(session))
+    : await api.post<CopieEnCours>(url, { indexActuel })
   return data
+}
+
+/** V2 : texte collé venu de l'extérieur de l'épreuve. Seulement sa longueur et la question, jamais le texte. */
+export async function signalerCollage(soumissionId: number, longueur: number, questionId: number | null) {
+  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "COLLAGE_EXTERNE", longueur, questionId })
+}
+
+/** V2 : second écran branché (navigateurs qui l'indiquent). */
+export async function signalerEcranEtendu(soumissionId: number) {
+  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "ECRAN_ETENDU" })
 }
 
 /** Anti-triche : signale une sortie de la page ; renvoie le nombre de sorties enregistrées par le serveur. */
@@ -56,6 +104,11 @@ export async function signalerChangementOnglet(soumissionId: number) {
 function codeConflit(err: unknown): string | null {
   if (!isAxiosError(err) || err.response?.status !== 409) return null
   return typeof err.response.data?.code === "string" ? err.response.data.code : ""
+}
+
+/** V2 : la copie a été ouverte dans un autre onglet ou sur un autre appareil ; cette session ne peut plus agir. */
+export function estSessionRemplacee(err: unknown) {
+  return codeConflit(err) === "SESSION_REMPLACEE"
 }
 
 /** Sauvegarde refusée : les réponses ont été enregistrées entre-temps depuis un autre onglet ou appareil. */

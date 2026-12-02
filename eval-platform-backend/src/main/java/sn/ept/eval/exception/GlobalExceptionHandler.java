@@ -135,6 +135,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** V2 : la copie a été ouverte dans une autre session (onglet ou appareil) ; celle-ci ne peut plus la modifier. */
+    @ExceptionHandler(SessionRemplaceeException.class)
+    public ProblemDetail handleSessionRemplacee(SessionRemplaceeException ex, HttpServletRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Copie ouverte ailleurs");
+        problem.setType(URI.create(ERROR_BASE_URL + "session-remplacee"));
+        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setProperty("code", "SESSION_REMPLACEE");
+        problem.setProperty("timestamp", LocalDateTime.now(clock));
+        return problem;
+    }
+
     @ExceptionHandler(AccesRefuseException.class)
     public ProblemDetail handleAccesRefuse(AccesRefuseException ex, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());

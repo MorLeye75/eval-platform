@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react"
 import { useParams } from "react-router-dom"
 import { usePassation } from "@/hooks/usePassation"
+import CadreSurveillance from "./CadreSurveillance"
 import EtatPassation from "./EtatPassation"
 import PassationShell from "./PassationShell"
 import SaisieChoix from "./SaisieChoix"
@@ -44,6 +45,7 @@ export default function PassationEpreuve() {
   }
 
   return (
+    <CadreSurveillance {...passation}>
     <PassationShell
       {...passation}
       titreEvaluation={copie.titreEvaluation}
@@ -56,6 +58,8 @@ export default function PassationEpreuve() {
       }
       largeur={aDuCode ? "max-w-4xl" : "max-w-3xl"}
     >
+      {/* data-question-id : le collage signalé indique la question */}
+      <div data-question-id={question.id}>
       {reponse.type === "choix" && (
         <SaisieChoix
           question={question}
@@ -76,6 +80,8 @@ export default function PassationEpreuve() {
           />
         </Suspense>
       )}
+      </div>
     </PassationShell>
+    </CadreSurveillance>
   )
 }

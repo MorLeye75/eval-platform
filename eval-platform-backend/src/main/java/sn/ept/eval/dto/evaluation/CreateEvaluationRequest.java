@@ -25,6 +25,9 @@ public class CreateEvaluationRequest {
     @Min(value = 1, message = "La durée doit être d'au moins 1 minute")
     private Integer dureeStandard;
 
+    /** V2 : l'épreuve se passe en plein écran (facultatif, non par défaut). */
+    private Boolean pleinEcranExige;
+
     @NotNull(message = "La date d'ouverture est obligatoire")
     private LocalDateTime dateOuverture;
 
@@ -44,6 +47,9 @@ public class CreateEvaluationRequest {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public Boolean getPleinEcranExige() { return pleinEcranExige; }
+    public void setPleinEcranExige(Boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige; }
 
     public Integer getDureeStandard() { return dureeStandard; }
     public void setDureeStandard(Integer dureeStandard) { this.dureeStandard = dureeStandard; }

@@ -50,6 +50,8 @@ export function versRequete(brouillon: BrouillonEvaluation): EvaluationRequete {
     dateOuverture: infos.dateOuverture,
     dateFermeture: infos.dateFermeture,
     promotionIds: infos.promotionIds,
+    // V2 : options de surveillance envoyées seulement si elles sont choisies
+    ...(infos.pleinEcranExige ? { pleinEcranExige: true } : {}),
     questions: questions.map(questionVersRequete),
   }
 }
@@ -96,6 +98,7 @@ export function versBrouillon(evaluation: EvaluationEnseignantApi): BrouillonEva
       dateFermeture: versDateTimeLocal(evaluation.dateFermeture),
       statut: "BROUILLON",
       promotionIds: evaluation.promotionIds,
+      ...(evaluation.pleinEcranExige ? { pleinEcranExige: true } : {}),
     },
     questions: [...evaluation.questions].sort((a, b) => a.ordre - b.ordre).map(questionVersLocale),
   }

@@ -194,3 +194,18 @@ describe("dupliquerEvaluation : nouveau brouillon depuis une évaluation existan
     expect(titreDeCopie("x".repeat(300))).toHaveLength(255)
   })
 })
+
+describe("V2 — plein écran exigé", () => {
+  it("envoyé seulement s'il est choisi, et relu à l'édition", () => {
+    expect(versRequete(BROUILLON)).not.toHaveProperty("pleinEcranExige")
+    const avec = versRequete({ ...BROUILLON, infos: { ...BROUILLON.infos, pleinEcranExige: true } })
+    expect(avec.pleinEcranExige).toBe(true)
+
+    const evaluation = {
+      id: 3, titre: "T", description: null, dureeStandard: 30, dateOuverture: "2030-01-10T08:00:00",
+      dateFermeture: "2030-01-10T12:00:00", statut: "BROUILLON", resultatsPublies: false, version: 0, promotionIds: [1],
+      nbQuestions: 0, nbCopies: null, nbAttendus: null, questions: [], pleinEcranExige: true,
+    } as unknown as EvaluationEnseignantApi
+    expect(versBrouillon(evaluation).infos.pleinEcranExige).toBe(true)
+  })
+})

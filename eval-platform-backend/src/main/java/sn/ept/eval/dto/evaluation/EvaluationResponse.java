@@ -16,6 +16,7 @@ public class EvaluationResponse {
     private String titre;
     private String description;
     private Integer dureeStandard;
+    private boolean pleinEcranExige;
     private LocalDateTime dateOuverture;
     private LocalDateTime dateFermeture;
     private StatutEvaluation statut;
@@ -39,6 +40,9 @@ public class EvaluationResponse {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public boolean isPleinEcranExige() { return pleinEcranExige; }
+    public void setPleinEcranExige(boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige; }
 
     public Integer getDureeStandard() { return dureeStandard; }
     public void setDureeStandard(Integer dureeStandard) { this.dureeStandard = dureeStandard; }

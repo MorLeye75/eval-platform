@@ -8,7 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { usePassation } from "@/hooks/usePassation"
 import { useExamTimer } from "@/hooks/useExamTimer"
-import { estCopieVerrouillee, messageErreur, questionQuizSuivante } from "@/lib/passation"
+import { estCopieVerrouillee, estSessionRemplacee, messageErreur, questionQuizSuivante } from "@/lib/passation"
+import CadreSurveillance from "./CadreSurveillance"
 import EtatPassation from "./EtatPassation"
 import type { QuestionExamen } from "@/types"
 import MentionPenalite from "./MentionPenalite"
@@ -78,6 +79,8 @@ export default function PassationQuiz() {
     changementsOnglet,
     sauvegarderMaintenant,
     remplacerCopie,
+    marquerSessionRemplacee,
+    session,
   } = passation
   const [avancement, setAvancement] = useState(false)
   const [erreurAvance, setErreurAvance] = useState<string | null>(null)
@@ -137,6 +140,7 @@ export default function PassationQuiz() {
     try {
       const sauvegarde = await sauvegarderMaintenant()
       if (sauvegarde === "verrouillee") return // copie figée par le serveur : l'écran d'expiration prend le relais
+      if (sauvegarde === "session") return // copie reprise ailleurs : l'écran « Continuer ici » prend le relais
       if (sauvegarde === "refusee" && !tempsEcoule) {
         setErreurAvance("Votre réponse a été refusée par le serveur : modifiez-la puis réessayez.")
         return
@@ -145,9 +149,10 @@ export default function PassationQuiz() {
         setErreurAvance("Votre réponse n'a pas pu être enregistrée. Vérifiez votre connexion puis réessayez.")
         return
       }
-      remplacerCopie(await questionQuizSuivante(copie.id, etat.indexQuestion))
+      remplacerCopie(await questionQuizSuivante(copie.id, etat.indexQuestion, ...(session ? [session] : [])))
     } catch (err) {
-      if (estCopieVerrouillee(err)) soumettre("expiration")
+      if (estSessionRemplacee(err)) marquerSessionRemplacee()
+      else if (estCopieVerrouillee(err)) soumettre("expiration")
       else setErreurAvance(messageErreur(err, "Impossible de passer à la question suivante. Réessayez."))
     } finally {
       setAvancement(false)
@@ -166,7 +171,8 @@ export default function PassationQuiz() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+    <CadreSurveillance {...passation}>
+    <div className="mx-auto flex max-w-3xl flex-col gap-5" data-question-id={question.id}>
       <p className="text-sm font-semibold text-muted-foreground">{copie.titreEvaluation}</p>
 
       {/* Chrono de la question — l'élément central */}
@@ -279,5 +285,6 @@ export default function PassationQuiz() {
         <p className="text-xs text-muted-foreground">Validation définitive — aucun retour en arrière possible.</p>
       </div>
     </div>
+    </CadreSurveillance>
   )
 }

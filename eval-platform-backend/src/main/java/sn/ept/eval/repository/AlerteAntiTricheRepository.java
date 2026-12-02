@@ -11,6 +11,8 @@ public interface AlerteAntiTricheRepository extends JpaRepository<AlerteAntiTric
     List<AlerteAntiTriche> findBySoumissionEvaluationId(Long evaluationId);
     List<AlerteAntiTriche> findBySoumissionId(Long soumissionId);
 
+    long countBySoumissionIdAndType(Long soumissionId, sn.ept.eval.model.enums.TypeAlerte type);
+
     long countByDateDetectionGreaterThanEqual(java.time.LocalDateTime depuis);
 
     /** Les 20 alertes les plus récentes de toute la plateforme (supervision globale, DS-18). */

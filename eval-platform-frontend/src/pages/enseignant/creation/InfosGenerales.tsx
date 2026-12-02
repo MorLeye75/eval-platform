@@ -299,6 +299,25 @@ export default function InfosGenerales() {
             </div>
           </div>
 
+          {/* V2 : surveillance */}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1.5 text-sm font-medium">Surveillance</legend>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 p-3 text-sm transition-colors hover:bg-muted/50">
+              <Checkbox
+                aria-label="Exiger le plein écran pendant l'épreuve"
+                checked={!!form.pleinEcranExige}
+                onCheckedChange={(cochee) => set("pleinEcranExige", cochee === true)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold">Exiger le plein écran pendant l'épreuve</span>
+                <span className="block text-xs text-muted-foreground">
+                  L'épreuve est masquée hors plein écran ; chaque sortie est signalée comme un changement d'onglet.
+                  Les collages venus de l'extérieur, un second écran et l'ouverture de la copie ailleurs sont toujours signalés.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+
         </CardContent>
       </Card>
 

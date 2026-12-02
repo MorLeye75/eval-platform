@@ -43,6 +43,10 @@ public class Evaluation extends AuditableEntity {
     @Column(nullable = false)
     private Boolean resultatsPublies = false;
 
+    /** V2 : l'épreuve se passe en plein écran ; chaque sortie est signalée comme un changement d'onglet. */
+    @Column(nullable = false)
+    private Boolean pleinEcranExige = false;
+
     /** Date de publication automatique des résultats choisie par l'enseignant (DS-07) ; null = rien de programmé. */
     private java.time.LocalDateTime publicationResultatsPrevueLe;
 
@@ -94,6 +98,9 @@ public class Evaluation extends AuditableEntity {
 
     public StatutEvaluation getStatut() { return statut; }
     public void setStatut(StatutEvaluation statut) { this.statut = statut; }
+
+    public Boolean getPleinEcranExige() { return pleinEcranExige; }
+    public void setPleinEcranExige(Boolean pleinEcranExige) { this.pleinEcranExige = pleinEcranExige != null && pleinEcranExige; }
 
     public Boolean getResultatsPublies() { return resultatsPublies; }
     public void setResultatsPublies(Boolean resultatsPublies) { this.resultatsPublies = resultatsPublies; }

@@ -53,6 +53,8 @@ export interface EvaluationEnseignantApi {
   dateFermeture: string
   statut: StatutEvaluation
   resultatsPublies: boolean
+  /** V2 : l'épreuve se passe en plein écran. */
+  pleinEcranExige?: boolean
   /** DS-07 : publication automatique des résultats programmée (heure locale), ou null. */
   publicationResultatsPrevueLe?: string | null
   /** Verrou optimiste : incrémenté à chaque modification côté serveur. */
@@ -87,6 +89,8 @@ export interface EvaluationRequete {
   dateOuverture: string
   dateFermeture: string
   promotionIds: number[]
+  /** V2 : l'épreuve se passe en plein écran (absent = non). */
+  pleinEcranExige?: boolean
   questions: QuestionRequete[]
 }
 

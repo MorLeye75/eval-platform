@@ -353,6 +353,7 @@ public class EvaluationService {
         evaluation.setTitre(request.getTitre().trim());
         evaluation.setDescription(request.getDescription());
         evaluation.setDureeStandard(request.getDureeStandard());
+        evaluation.setPleinEcranExige(Boolean.TRUE.equals(request.getPleinEcranExige()));
         evaluation.setDateOuverture(request.getDateOuverture());
         evaluation.setDateFermeture(request.getDateFermeture());
         evaluation.setPromotions(promotions);
@@ -400,6 +401,7 @@ public class EvaluationService {
         r.setTitre(evaluation.getTitre());
         r.setDescription(evaluation.getDescription());
         r.setDureeStandard(evaluation.getDureeStandard());
+        r.setPleinEcranExige(Boolean.TRUE.equals(evaluation.getPleinEcranExige()));
         r.setDateOuverture(evaluation.getDateOuverture());
         r.setDateFermeture(evaluation.getDateFermeture());
         r.setStatut(evaluation.getStatut());
