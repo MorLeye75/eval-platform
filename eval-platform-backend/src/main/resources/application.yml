@@ -60,6 +60,9 @@ app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   mail:
     expediteur: ${MAIL_EXPEDITEUR:no-reply@ept.sn}
+    # Nom annoncé au serveur SMTP (EHLO). Sans lui, Java annonce parfois une adresse IP nue, que les serveurs stricts
+    # refusent (constaté en V2 contre un vrai SMTP : connexion coupée). En production : le nom public (ex. eval.ept.sn).
+    nom-ehlo: ${SMTP_NOM_EHLO:localhost}
 
 # Correction automatique du code (DS-12) : Judge0 auto-hébergé, jamais exposé publiquement.
 # Limites d'exécution et correspondance des langages : voir Judge0Proprietes (valeurs par défaut).

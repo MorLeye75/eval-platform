@@ -1,0 +1,11 @@
+[Unit]
+Description=Sauvegarde quotidienne de la plateforme d'évaluation (02:30)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# Rattrapée au démarrage si le serveur était éteint à l'heure prévue
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

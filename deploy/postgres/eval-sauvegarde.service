@@ -1,0 +1,11 @@
+[Unit]
+Description=Sauvegarde de la base de la plateforme d'évaluation
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=eval-sauvegarde
+EnvironmentFile=/etc/eval-platform/sauvegarde.env
+ExecStart=/opt/eval-platform/deploy/postgres/sauvegarder.sh
+Nice=10
+IOSchedulingClass=idle

@@ -26,7 +26,7 @@ de l'extérieur.
 | **Serveur Linux de l'établissement** (Ubuntu) | Les copies et les notes restent dans l'école (souveraineté) ; pas d'abonnement. |
 | **nginx en frontal, HTTPS** (Let's Encrypt) | Un seul domaine pour le frontend et l'API : pas de CORS ouvert, cache des fichiers statiques, certificat renouvelé automatiquement. |
 | **Backend en service système** (systemd) | Redémarrage automatique, journal centralisé, démarrage avec le serveur. |
-| **PostgreSQL local, migrations Flyway** | Le schéma se met à jour seul au démarrage (V1 à V18) ; Hibernate vérifie qu'il correspond au code. |
+| **PostgreSQL local, migrations Flyway** | Le schéma se met à jour seul au démarrage (V1 à V22) ; Hibernate vérifie qu'il correspond au code. |
 | **Judge0 sur un hôte séparé** | Le code des étudiants ne s'exécute jamais sur le serveur de la plateforme ; Judge0 exige les cgroups v1 (Ubuntu 20.04, ou plus récent réglé). |
 | **Correction IA simulée par défaut** | Le vrai modèle (Groq) envoie le texte des réponses à un tiers : à activer seulement avec l'accord de l'établissement. |
 
@@ -57,8 +57,18 @@ Toutes les variables sont décrites dans `eval-platform-backend/README.md`.
 
 ## Exploitation
 
-- **Sauvegardes** : `pg_dump` quotidien de la base (copies, notes, historique), gardé hors du serveur ; restauration
-  testée.
+- **Sauvegardes** (`deploy/postgres`) : `pg_dump` chaque nuit (02:30), vérifié et signé d'une empreinte SHA-256,
+  14 jours gardés sur le serveur et une copie hors du serveur (`rsync`) ; **essai de restauration** automatique chaque
+  dimanche dans une base temporaire. Une sauvegarde à la main avant chaque mise à jour.
+- **E-mails** (mot de passe oublié) : SMTP de l'établissement par `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (587),
+  `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`,
+  `MAIL_EXPEDITEUR`, `SMTP_NOM_EHLO` (nom public du serveur) et `FRONTEND_URL` (adresse publique, utilisée dans le
+  lien). L'envoi réel est vérifié par un test
+  contre un vrai serveur SMTP (`EnvoiEmailSmtpReelIntegrationTest`) ; en production, demander un lien pour un compte de
+  test et vérifier sa réception. Sans `SPRING_MAIL_HOST`, les liens sont écrits dans le journal : à réserver au
+  développement.
+- **Paramètres métier** (marge de tolérance, seuil de réussite, blocage des connexions, seuil de collage) : modifiables
+  par un administrateur dans l'application, avec motif et historique ; pas de redéploiement.
 - **Mises à jour** hors période d'examen : sauvegarde, nouveau `.jar` et nouveau frontend, redémarrage (Flyway applique
   les nouvelles migrations). Retour arrière : version précédente et, si une migration est passée, la sauvegarde.
 - **Surveillance** : journal du service (`journalctl`), espace disque, renouvellement du certificat ; essai complet
@@ -71,8 +81,8 @@ Toutes les variables sont décrites dans `eval-platform-backend/README.md`.
 | Panne du serveur pendant un examen | Les copies sont sauvegardées en continu (navigateur et serveur) et reprennent au redémarrage ; la clôture automatique traite ensuite les copies abandonnées. |
 | Judge0 indisponible | La remise n'en dépend pas : nouvelles tentatives, puis correction manuelle ; l'enseignant note le code depuis la copie. |
 | Fournisseur IA indisponible ou refusé | Correcteur simulé ou notes à la main : aucune note n'est jamais écrite sans l'enseignant. |
-| Plusieurs instances du backend | Non prévu : les compteurs de tentatives de connexion sont en mémoire ; une seule instance suffit pour une école. |
-| Perte de données | Sauvegarde quotidienne hors serveur, et avant chaque mise à jour. |
+| Plusieurs instances du backend | Non prévu : les compteurs de tentatives de connexion sont en mémoire et les paramètres modifiés par l'administrateur sont relus toutes les 30 s ; une seule instance suffit pour une école. |
+| Perte de données | Sauvegarde quotidienne hors serveur, et avant chaque mise à jour ; restauration essayée chaque semaine. |
 
 ## Hors périmètre
 

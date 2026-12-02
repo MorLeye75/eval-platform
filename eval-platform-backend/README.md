@@ -82,6 +82,7 @@ Deux évaluations ouvertes sont également créées : un QCM « Structures de do
 | `FRONTEND_URL` | **oui**, pour le mot de passe oublié | `http://localhost:5173` | adresse du front dans le lien envoyé par e-mail (`FRONTEND_URL/reset-password/<jeton>`) |
 | `SPRING_MAIL_HOST` | **oui** en production | aucun | serveur SMTP ; avec `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` et `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`. Sans lui, les liens de réinitialisation sont écrits dans les logs (démonstration locale seulement : ils donnent accès au compte) |
 | `MAIL_EXPEDITEUR` | non | `no-reply@ept.sn` | adresse d'expédition des e-mails |
+| `SMTP_NOM_EHLO` | conseillé en production | `localhost` | nom annoncé au serveur SMTP (EHLO), en général le nom public du serveur (ex. `eval.ept.sn`) ; sans lui, Java annonçait parfois une adresse IP nue, que les serveurs stricts refusent |
 | `FORWARD_HEADERS_STRATEGY` | derrière un proxy | `none` | `native` derrière un reverse proxy (nginx, traefik…) pour lire l'IP réelle du client dans `X-Forwarded-For` ; laisser `none` sans proxy (sinon un client pourrait inventer son IP) |
 
 Sans `JWT_SECRET` ni `DB_PASSWORD`, l'application refuse de démarrer hors profil `dev` : c'est voulu.
@@ -103,7 +104,7 @@ ni de secret par défaut) : l'application démarre sans profil et exige ces vari
 | `correction.judge0.memory-limit-ko` | `256000` | mémoire d'un cas de test (Java en a besoin) |
 | `correction.judge0.duree-max-execution` | `10m` | durée maximale de toutes les exécutions d'une copie |
 | `correction.judge0.langages.*` | c 50, cpp 54, java 62, python 71, javascript 63 | `language_id` de Judge0 CE 1.13 |
-| `securite.login.max-echecs` | `5` | échecs de connexion avant blocage d'un couple (email, IP) |
+| `securite.login.max-echecs` | `5` | échecs de connexion avant blocage d'un couple (email, IP) ; V2 : valeur par défaut, modifiable ensuite par l'administrateur (comme la fenêtre et la durée du blocage) |
 | `securite.login.max-compteurs` | `10000` | couples (email, IP) gardés en mémoire ; au-delà, les plus anciens sont évincés. Pas de blocage par IP seule : derrière le NAT d'un campus, il bloquerait tous les étudiants |
 | `securite.login.fenetre-minutes` | `15` | fenêtre de comptage des échecs |
 | `securite.login.duree-blocage-minutes` | `15` | durée du blocage |
@@ -140,6 +141,10 @@ Si le schéma et les entités divergent, l'application ne démarre pas et Hibern
 | `V15__jetons_reinitialisation.sql` | liens de réinitialisation du mot de passe (empreinte SHA-256 seulement, usage unique, 30 min) |
 | `V16__penalite_qcm.sql` | barème négatif optionnel des QCM et quiz : points retirés pour une mauvaise réponse (0 par défaut) |
 | `V17__publication_resultats_programmee.sql` | date de publication automatique des résultats choisie par l'enseignant (DS-07, publication différée) |
+| `V19__notification_note_revisee.sql` | V2 : notification NOTE_REVISEE (note revue après publication) |
+| `V20__parametres_systeme.sql` | V2 : paramètres modifiables par l'administrateur et historique des changements |
+| `V21__anti_triche_v2.sql` | V2 : type des alertes, session de passation unique, plein écran exigé |
+| `V22__sujets_personnalises.sql` | V2 : mélange des questions et des choix, tirage, paramètres des questions, graine du sujet de chaque copie |
 
 ## API
 
@@ -182,7 +187,7 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | GET | `/enseignant/corrections-manuelles` | enseignant | réponses ouvertes sans proposition IA et pas encore notées, à noter à la main (filtre `evaluationId`) ; même critère que `enCours` (DS-08) |
 | PUT | `/enseignant/reponses/{id}/note` | enseignant (propriétaire) | note une réponse sans proposition (modèle indisponible, code sans cas de test) (DS-08) |
 | GET | `/enseignant/soumissions/{id}/copie` | enseignant (propriétaire) | copie complète : réponses, code, verdicts des cas de test (masqués compris), notes, historique des révisions ; `notesModifiables` (DS-08) |
-| PUT | `/enseignant/reponses/{id}/revision` | enseignant (propriétaire) | revoit une note déjà posée (QCM, Judge0, IA, à la main) avant publication : `{ note, motif }`, motif obligatoire, tracé (V18) et montré à l'étudiant ; note finale recalculée ; 409 si résultats publiés ou réponse pas encore notée (DS-08) |
+| PUT | `/enseignant/reponses/{id}/revision` | enseignant (propriétaire) | revoit une note déjà posée (QCM, Judge0, IA, à la main) : `{ note, motif }`, motif obligatoire, tracé (V18) et montré à l'étudiant ; note finale recalculée ; V2 : aussi après publication, l'étudiant reçoit alors une notification NOTE_REVISEE ; 409 si réponse pas encore notée (DS-08) |
 | GET | `/admin/utilisateurs` | admin | liste des comptes (filtres `role`, `actif`, `q`), jamais de mot de passe (DS-16) |
 | POST | `/admin/utilisateurs` | admin | crée un compte ; renvoie un mot de passe provisoire, une seule fois (DS-16) |
 | PUT | `/admin/utilisateurs/{id}` | admin | modifie un compte (jamais son rôle) ; un étudiant qui a des copies ne change plus de promotion (DS-16) |
@@ -193,7 +198,9 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | DELETE | `/admin/promotions/{id}` | admin | supprime une promotion vide ; 409 si elle a des étudiants ou des évaluations (DS-16) |
 | GET | `/enseignant/comparaison?ids=1,2,3` | enseignant | indicateurs sur 20 de 2 à 6 évaluations côte à côte, mêmes chiffres que les statistiques ; 400 / 403 / 404 / 409 (DS-19) |
 | GET | `/admin/tableau-de-bord` | admin | comptes actifs par rôle, évaluations, activité sur 7 jours, services réellement connus (DS-18) |
-| GET | `/admin/configuration` | admin | configuration réellement appliquée, en lecture seule, source de chaque valeur, jamais de secret (DS-18) |
+| GET | `/admin/configuration` | admin | configuration réellement appliquée, source de chaque valeur (CODE, DEPLOIEMENT, ADMIN), jamais de secret (DS-18) ; les paramètres modifiables portent `cle`, `min`, `max` |
+| PUT | `/admin/configuration/parametres/{cle}` | admin | V2 : `{ valeur, motif }`, dans les bornes, motif obligatoire ; appliqué aussitôt et tracé ; 404 si la clé n'est pas modifiable |
+| GET | `/admin/configuration/historique?page=` | admin | V2 : changements de paramètres, du plus récent au plus ancien (ancienne et nouvelle valeur, motif, auteur) |
 | GET | `/admin/supervision` | admin | évaluations en cours de toute la plateforme et 20 dernières alertes ; à relire toutes les 30 s (DS-18) |
 | GET | `/admin/statistiques` | admin | notes sur 20 des copies notées, taux de remise, détail par promotion ; indicateur `null` sans copie notée (DS-18) |
 | POST | `/admin/etudiants/import` | admin | import CSV `nom;prenom;email;numEtudiant;promotion`, tout ou rien : 200, ou 422 avec les lignes en erreur (DS-16) |
@@ -203,10 +210,11 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | GET | `/enseignant/evaluations/{id}/export/detail-csv` | enseignant | CSV du détail par question : une ligne par étudiant et par question (DS-09) |
 | GET | `/enseignant/evaluations/{id}/export/csv` | enseignant (propriétaire) | résultats en CSV (UTF-8 BOM, « ; »), une ligne par étudiant attendu, absents compris (DS-09) |
 | GET | `/enseignant/supervision/{id}` | enseignant (propriétaire) | avancement en lecture seule d'une évaluation ouverte : état de chaque étudiant, réponses données, alertes anti-triche ; à relire toutes les 15 s (DS-17) |
-| POST | `/soumissions/evaluations/{id}/demarrer` | étudiant | démarre ou reprend une épreuve (copie expirée clôturée, copie remise sans questions) |
+| POST | `/soumissions/evaluations/{id}/demarrer` | étudiant | démarre ou reprend une épreuve (copie expirée clôturée, copie remise sans questions) ; V2 : renvoie `sessionPassation`, à joindre en en-tête `X-Session-Passation` aux sauvegardes, à la remise et au quiz (une autre session reçoit 409 `SESSION_REMPLACEE`) |
 | PUT | `/soumissions/{id}/sauvegarder` | étudiant | sauvegarde automatique des réponses (toutes les 30 s) ; corps `{ reponses, versionAttendue }` |
 | POST | `/soumissions/{id}/soumettre` | étudiant | soumission finale et correction asynchrone |
-| POST | `/soumissions/{id}/changement-onglet` | étudiant | signalement anti-triche |
+| POST | `/soumissions/{id}/changement-onglet` | étudiant | signalement anti-triche (changement d'onglet ou sortie du plein écran) |
+| POST | `/soumissions/{id}/signalements` | étudiant | V2 : `{ type: COLLAGE_EXTERNE, longueur, questionId }` ou `{ type: ECRAN_ETENDU }` ; jamais le texte collé |
 | GET | `/soumissions/{id}` | étudiant (sa copie), enseignant (ses évaluations), admin | détail d'une copie |
 
 ### Erreurs

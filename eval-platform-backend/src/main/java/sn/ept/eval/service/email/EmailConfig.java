@@ -33,8 +33,22 @@ public class EmailConfig {
     @Bean
     @ConditionalOnProperty(prefix = "spring.mail", name = "host")
     public EnvoiEmail envoiEmailSmtp(JavaMailSender mailSender,
-                                     @Value("${app.mail.expediteur:no-reply@ept.sn}") String expediteur) {
+                                     @Value("${app.mail.expediteur:no-reply@ept.sn}") String expediteur,
+                                     @Value("${app.mail.nom-ehlo:localhost}") String nomEhlo) {
+        nommerPourEhlo(mailSender, nomEhlo);
         return new EnvoiEmailSmtp(mailSender, expediteur);
+    }
+
+    /**
+     * Nom annoncé au serveur SMTP (EHLO), sauf s'il est déjà fixé par spring.mail.properties.mail.smtp.localhost.
+     * Sans lui, JavaMail annonce le nom de la machine, ou une adresse IP nue quand ce nom ne se résout pas
+     * (« EHLO 192.168.1.4 », invalide selon la RFC 5321) : un serveur strict coupe alors la connexion.
+     */
+    static void nommerPourEhlo(JavaMailSender mailSender, String nomEhlo) {
+        if (mailSender instanceof org.springframework.mail.javamail.JavaMailSenderImpl impl
+                && nomEhlo != null && !nomEhlo.isBlank()) {
+            impl.getJavaMailProperties().putIfAbsent("mail.smtp.localhost", nomEhlo.trim());
+        }
     }
 
     /** Peu d'e-mails, et jamais en rafale (demandes limitées par compte) : deux threads suffisent. */
