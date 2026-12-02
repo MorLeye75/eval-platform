@@ -51,13 +51,19 @@ export async function supervisionEvaluation(id: string | number) {
   return data
 }
 
-/** Temps restant avant la fermeture : « Terminé » une fois passée. */
+/**
+ * Temps restant avant la fermeture : « Terminé » une fois passée. Unité adaptée à la durée : « 12m 5s » sous l'heure,
+ * « 2h 14m » sous le jour, « 4j 23h » au-delà (une évaluation ouverte plusieurs jours affichait « 7197m »).
+ */
 export function tempsRestant(dateFermeture: string, maintenant: number) {
   const diff = new Date(dateFermeture).getTime() - maintenant
   if (diff <= 0) return "Terminé"
-  const min = Math.floor(diff / 60000)
-  const sec = Math.floor((diff % 60000) / 1000)
-  return `${min}m ${sec}s`
+  const totalMin = Math.floor(diff / 60000)
+  if (totalMin < 60) return `${totalMin}m ${Math.floor((diff % 60000) / 1000)}s`
+  const deux = (n: number) => String(n).padStart(2, "0")
+  const heures = Math.floor(totalMin / 60)
+  if (heures < 24) return `${heures}h ${deux(totalMin % 60)}m`
+  return `${Math.floor(heures / 24)}j ${heures % 24}h`
 }
 
 /** Progression d'un étudiant en % (0 sans question). */

@@ -130,6 +130,14 @@ describe("calculs de la supervision", () => {
     expect(tempsRestant(fermeture, new Date("2026-07-13T00:00:00").getTime())).toBe("Terminé")
   })
 
+  it("temps restant : heures au-delà d'une heure, jours au-delà d'un jour (plus de « 7197m »)", () => {
+    const fermeture = "2026-07-12T23:59:00"
+    expect(tempsRestant(fermeture, new Date("2026-07-12T21:44:30").getTime())).toBe("2h 14m")
+    expect(tempsRestant(fermeture, new Date("2026-07-12T22:59:00").getTime())).toBe("1h 00m")
+    // 7197 min ≈ 4 j 23 h 57 min : le cas vu en démonstration
+    expect(tempsRestant(fermeture, new Date("2026-07-12T23:59:00").getTime() - 7197 * 60000)).toBe("4j 23h")
+  })
+
   it("pourcentage : arrondi, 0 sans question", () => {
     expect(pourcentage(1, 3)).toBe(33)
     expect(pourcentage(3, 3)).toBe(100)
