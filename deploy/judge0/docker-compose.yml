@@ -17,8 +17,10 @@ services:
     volumes:
       - ./judge0.conf:/judge0.conf:ro
     ports:
-      # Jamais exposé publiquement : seul le backend (même machine ou réseau interne) l'appelle
-      - "127.0.0.1:2358:2358"
+      # Jamais exposé publiquement : seul le backend (même machine ou réseau interne) l'appelle.
+      # Hôte dédié (production) : JUDGE0_ECOUTE=<adresse de l'interface interne> dans le fichier .env de ce dossier,
+      # et pare-feu.sh pour n'accepter que le serveur de la plateforme.
+      - "${JUDGE0_ECOUTE:-127.0.0.1}:2358:2358"
     privileged: true # exigé par isolate, le bac à sable de Judge0
     <<: *journal
     restart: always

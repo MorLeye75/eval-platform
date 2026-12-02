@@ -1,0 +1,9 @@
+[Unit]
+Description=Vérification de Judge0 (langages et exécution d'un programme)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eval-platform/judge0-verification.env
+ExecStart=/opt/eval-platform/deploy/judge0/verifier.sh ${JUDGE0_URL}

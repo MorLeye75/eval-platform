@@ -63,6 +63,36 @@ premier essai), d'où les délais allongés. Sur un vrai serveur Linux, les dél
 Le port 2358 n'est publié que sur `127.0.0.1`. Si le backend tourne sur une autre machine, publier le port sur
 l'adresse du réseau interne seulement, et le fermer au pare-feu pour le reste du monde.
 
+## Mise en production (V2) : hôte dédié sur le réseau interne
+
+Le code des étudiants ne s'exécute jamais sur le serveur de la plateforme : Judge0 a sa propre machine (Ubuntu 20.04,
+ou plus récent en cgroups v1), sur le réseau interne de l'école, sans adresse publique.
+
+| Étape | Commande / fichier |
+|---|---|
+| 1. Secrets aléatoires (jeton, mots de passe Redis et PostgreSQL), `judge0.conf` en 600 | `./generer-secrets.sh` : affiche le `JUDGE0_TOKEN` à reporter côté backend |
+| 2. Écoute sur l'interface interne seulement | fichier `.env` de ce dossier : `JUDGE0_ECOUTE=<adresse interne de l'hôte>` (défaut `127.0.0.1`) |
+| 3. Démarrage, redémarrage automatique (`restart: always`) | `docker compose up -d` |
+| 4. Pare-feu : SSH depuis le réseau d'administration, port 2358 depuis le serveur de la plateforme seulement | `sudo PLATEFORME_IP=<adresse du serveur> ./pare-feu.sh`, puis `netfilter-persistent save` |
+| 5. Vérification au démarrage et chaque matin | `judge0-verification.service` / `.timer`, réglages dans `/etc/eval-platform/judge0-verification.env` |
+| 6. Côté backend | `JUDGE0_URL=http://<adresse interne>:2358`, `JUDGE0_TOKEN`, `JUDGE0_CONCURRENCE` = `COUNT` |
+| 7. Essai de bout en bout depuis le serveur de la plateforme | `JUDGE0_TOKEN=… ./verifier.sh http://<adresse interne>:2358`, puis `Judge0ReelIntegrationTest` |
+
+**Pourquoi `pare-feu.sh` agit sur `DOCKER-USER`** : Docker publie ses ports par ses propres règles iptables, avant
+ufw ; fermer 2358 dans ufw ne suffirait pas. La chaîne `DOCKER-USER` est consultée en premier et n'est jamais modifiée
+par Docker : le script y autorise la seule adresse de la plateforme et rejette le reste. Il peut être relancé sans
+créer de doublon.
+
+Le jeton (`AUTHN_TOKEN`) protège Judge0 même si une règle de pare-feu manquait : sans lui, toute requête est refusée.
+HTTP en clair reste acceptable sur ce lien interne point à point ; pour le chiffrer, placer un nginx en TLS devant
+Judge0 et passer `JUDGE0_URL` en https.
+
+**Essais faits (2 décembre 2026)** : `generer-secrets.sh` (secrets de 48 caractères, aucun champ oublié, refus
+d'écraser un `judge0.conf`), interpolation de `JUDGE0_ECOUTE` par `docker compose config`, et la logique de
+`pare-feu.sh` dans un conteneur Ubuntu avec des `ufw` / `iptables` de substitution (ordre des règles, aucun doublon au
+second passage, refus sans adresse ou avec une adresse invalide). Restent à faire sur la vraie machine : la pose
+effective des règles et l'essai de connexion refusée depuis une autre machine.
+
 ## Choix de configuration (`judge0.conf.example`)
 
 - `ALLOW_ENABLE_NETWORK=false` : un programme d'étudiant n'accède jamais au réseau, même si une requête le demande.

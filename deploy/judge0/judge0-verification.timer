@@ -1,0 +1,10 @@
+[Unit]
+Description=Vérification de Judge0 au démarrage puis chaque matin (06:00)
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 06:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
