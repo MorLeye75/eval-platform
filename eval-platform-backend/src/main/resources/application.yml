@@ -74,6 +74,7 @@ correction:
   # Correction assistée des questions ouvertes (DS-08). simule = correcteur sans réseau (démonstration, tests) ;
   # llm = vrai modèle de langage : le texte des réponses est ENVOYÉ au fournisseur (accord de l'établissement requis).
   # Format « chat completions » d'OpenAI (Groq par défaut ; Gemini, OpenRouter... en changeant url, modele et cle).
+  # V2 : le même format sert un modèle hébergé à l'école (vLLM, Ollama : deploy/ia) ; rien ne sort alors de l'école.
   # La clé ne se met jamais dans ce fichier : variable d'environnement ou fichier .env non versionné.
   ia:
     fournisseur: ${CORRECTION_IA_FOURNISSEUR:simule}
@@ -84,6 +85,8 @@ correction:
       delai-secondes: ${LLM_DELAI_SECONDES:20}
       # Propre aux modèles à raisonnement (gpt-oss) : low, medium ou high. Laisser vide pour les autres modèles.
       effort-raisonnement: ${LLM_EFFORT_RAISONNEMENT:low}
+      # V2 : modèle hébergé sur le réseau de l'école (http et clé facultative acceptés). Une IP privée l'est d'office.
+      reseau-interne: ${LLM_RESEAU_INTERNE:false}
 
 # Documentation OpenAPI / Swagger UI : désactivée hors développement (elle décrit toute l'API),
 # activable explicitement avec SWAGGER_ENABLED=true

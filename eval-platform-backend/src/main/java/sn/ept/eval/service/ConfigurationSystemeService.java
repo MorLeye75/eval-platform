@@ -76,6 +76,13 @@ public class ConfigurationSystemeService {
     private String libelleFournisseurIA() {
         String fournisseur = environnement.getProperty("correction.ia.fournisseur", "simule");
         if ("simule".equals(fournisseur)) return "correcteur simulé (démonstration, pas un vrai modèle)";
+        String modele = environnement.getProperty("correction.ia.llm.modele", fournisseur);
+        String url = environnement.getProperty("correction.ia.llm.url", "");
+        boolean declare = Boolean.parseBoolean(environnement.getProperty("correction.ia.llm.reseau-interne", "false"));
+        if (!url.isBlank() && sn.ept.eval.service.ia.CorrecteurIALlm.estReseauInterne(url, declare)) {
+            // V2 : modèle de l'école ; l'adresse n'est pas affichée (pas d'information d'infrastructure dans l'interface)
+            return "modèle hébergé à l'école « " + modele + " » : les réponses ne quittent pas le réseau de l'école";
+        }
         // Modèle externe : on le dit clairement, le texte des réponses quitte la plateforme
         return "modèle externe « " + environnement.getProperty("correction.ia.llm.modele", fournisseur) + " » : le texte des réponses est envoyé au fournisseur";
     }

@@ -12,11 +12,12 @@ Navigateur ──HTTPS──▶ nginx (ex. eval.ept.sn)
                                           ├── PostgreSQL (même serveur, accès local uniquement)
                                           ├── Judge0 (hôte interne dédié, jamais exposé)
                                           ├── SMTP de l'établissement (mot de passe oublié)
-                                          └── Groq (facultatif : correction IA, le texte des réponses sort)
+                                          └── Modèle d'IA de l'école (V2, deploy/ia : vLLM ou Ollama, hôte interne)
+                                              ou Groq (facultatif : le texte des réponses sort de l'école)
 ```
 
-Un seul serveur Linux suffit pour une école (2 vCPU, 4 Go de RAM), plus un hôte pour Judge0. Seul nginx est joignable
-de l'extérieur.
+Un seul serveur Linux suffit pour une école (2 vCPU, 4 Go de RAM), plus un hôte pour Judge0 et, pour l'IA hébergée,
+un serveur avec GPU (voir `deploy/ia`). Seul nginx est joignable de l'extérieur.
 
 ## Choix
 
@@ -29,6 +30,8 @@ de l'extérieur.
 | **PostgreSQL local, migrations Flyway** | Le schéma se met à jour seul au démarrage (V1 à V22) ; Hibernate vérifie qu'il correspond au code. |
 | **Judge0 sur un hôte séparé** | Le code des étudiants ne s'exécute jamais sur le serveur de la plateforme ; Judge0 exige les cgroups v1 (Ubuntu 20.04, ou plus récent réglé). |
 | **Correction IA simulée par défaut** | Le vrai modèle (Groq) envoie le texte des réponses à un tiers : à activer seulement avec l'accord de l'établissement. |
+| **V2 : modèle d'IA hébergé à l'école** (`deploy/ia`) | Mêmes poids ouverts (gpt-oss) sur un serveur interne, même format d'API : seules les variables `LLM_*` changent, plus rien ne sort de l'école. http et clé facultative acceptés seulement sur le réseau interne. |
+| **V2 : Judge0 en production** (`deploy/judge0`) | Hôte dédié, écoute sur l'interface interne, secrets générés, pare-feu posé dans `DOCKER-USER` (Docker contourne ufw), vérification quotidienne. |
 
 ## Grandes étapes
 
@@ -37,7 +40,9 @@ de l'extérieur.
 3. **Configurer** par variables d'environnement, dans un seul fichier protégé : secrets de la base et des jetons,
    adresse publique, SMTP, Judge0, IA. Sans secret, ou avec un secret trop court, le backend refuse de démarrer.
 4. **Démarrer** le backend (les migrations s'appliquent), servir le frontend par nginx, activer HTTPS.
-5. **Installer Judge0** sur l'hôte interne et vérifier une exécution (`deploy/judge0/verifier.sh`).
+5. **Installer Judge0** sur l'hôte interne (`deploy/judge0/README.md`, section « Mise en production ») et vérifier une
+   exécution (`verifier.sh`) ; si l'école héberge l'IA, démarrer le modèle (`deploy/ia`) et le vérifier
+   (`ModeleReelIntegrationTest`).
 6. **Créer le premier administrateur** : en production, aucun compte de démonstration n'existe, et seul un
    administrateur peut créer des comptes. **Prérequis à traiter avant un vrai déploiement** : un moyen de créer ce
    premier compte (par exemple au premier démarrage, depuis deux variables d'environnement, avec un mot de passe

@@ -262,4 +262,49 @@ class CorrecteurIALlmTest {
         assertThat(requetes.get(0).corps().has("reasoning_effort")).isFalse();
         assertThat(requetes.get(0).corps().get("model").asText()).isEqualTo("autre/modele");
     }
+
+    // ---------------------------------------------------------------- V2 : modèle hébergé à l'école
+
+    @Test
+    @DisplayName("V2 — Modèle de l'école sans clé : réseau interne déclaré, aucun en-tête Authorization n'est envoyé")
+    void modeleDeLEcoleSansCle() throws Exception {
+        reponses.add(Reponse.ok("{\"note\": 2, \"justification\": \"ok\"}"));
+        String url = "http://127.0.0.1:" + serveur.getAddress().getPort() + "/v1/chat/completions";
+
+        new CorrecteurIALlm(url, "openai/gpt-oss-20b", "", 20, "", true, JSON).proposer("Q", 4.0, "r");
+
+        assertThat(requetes.get(0).entetes()).doesNotContainKey("authorization");
+    }
+
+    @Test
+    @DisplayName("V2 — Modèle de l'école avec clé (vLLM --api-key) : la clé part en Bearer, même en http interne")
+    void modeleDeLEcoleAvecCle() throws Exception {
+        reponses.add(Reponse.ok("{\"note\": 2, \"justification\": \"ok\"}"));
+        String url = "http://127.0.0.1:" + serveur.getAddress().getPort() + "/v1/chat/completions";
+
+        new CorrecteurIALlm(url, "openai/gpt-oss-20b", CLE, 20, "", true, JSON).proposer("Q", 4.0, "r");
+
+        assertThat(requetes.get(0).entetes().get("authorization")).isEqualTo("Bearer " + CLE);
+    }
+
+    @Test
+    @DisplayName("V2 — http accepté sur une adresse privée (10/8, 172.16/12, 192.168/16) ou un réseau interne déclaré ; jamais vers Internet")
+    void reseauInterne() {
+        for (String url : List.of("http://10.0.4.12:8000/v1/chat/completions", "http://172.20.1.5/v1/chat/completions",
+                "http://192.168.1.40:11434/v1/chat/completions")) {
+            assertThat(CorrecteurIALlm.estReseauInterne(url, false)).as(url).isTrue();
+            assertThat(new CorrecteurIALlm(url, "m", "", 20, "", false, JSON)).as(url).isNotNull();
+        }
+        for (String url : List.of("http://172.32.0.1/v1/chat/completions", "http://8.8.8.8/v1/chat/completions",
+                "https://api.groq.com/openai/v1/chat/completions")) {
+            assertThat(CorrecteurIALlm.estReseauInterne(url, false)).as(url).isFalse();
+        }
+        assertThat(CorrecteurIALlm.estReseauInterne("http://ia.ept.lan:8000/v1/chat/completions", true)).isTrue();
+        assertThat(new CorrecteurIALlm("http://ia.ept.lan:8000/v1/chat/completions", "m", "", 20, "", true, JSON)).isNotNull();
+        // Sans déclaration, un nom de machine reste traité comme Internet : https et clé exigés
+        assertThatThrownBy(() -> new CorrecteurIALlm("http://ia.ept.lan:8000/v1/chat/completions", "m", CLE, 20, "", false, JSON))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("https");
+        assertThatThrownBy(() -> new CorrecteurIALlm("https://api.groq.com/openai/v1/chat/completions", "m", "", 20, "", false, JSON))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("LLM_API_KEY");
+    }
 }

@@ -24,8 +24,9 @@ import java.util.concurrent.TimeUnit;
  * Il parle le format « chat completions » d'OpenAI, que Groq, Gemini, OpenRouter et d'autres acceptent : changer de
  * fournisseur ne demande que l'adresse, la clé et le nom du modèle, pas de code.
  *
- * <p><b>Confidentialité.</b> Le texte d'une réponse part chez le fournisseur : à n'activer qu'avec l'accord de
- * l'établissement, ou avec des réponses fictives (démonstration). Aucune identité d'étudiant n'est envoyée. Ni la clé ni
+ * <p><b>Confidentialité.</b> Avec un fournisseur sur Internet (Groq…), le texte d'une réponse sort de l'école : à
+ * n'activer qu'avec l'accord de l'établissement, ou avec des réponses fictives (démonstration). V2 : le même format
+ * sert un modèle hébergé à l'école (vLLM, Ollama, voir deploy/ia) ; rien ne sort alors du réseau de l'école. Aucune identité d'étudiant n'est envoyée. Ni la clé ni
  * le contenu des échanges ne sont journalisés.
  *
  * <p><b>Sûreté.</b> Le texte de l'étudiant est une donnée délimitée, jamais une consigne. Toute indisponibilité (réseau,
@@ -64,29 +65,69 @@ public class CorrecteurIALlm implements CorrecteurIA {
     private final HttpClient client;
     private final Semaphore appels = new Semaphore(APPELS_SIMULTANES);
 
+    /** Fournisseur sur Internet (réseau interne non déclaré) : comportement d'avant la V2. */
+    public CorrecteurIALlm(String url, String modele, String cle, long delaiSecondes, String effortRaisonnement, ObjectMapper json) {
+        this(url, modele, cle, delaiSecondes, effortRaisonnement, false, json);
+    }
+
+    /**
+     * @param reseauInterne V2 : le modèle est hébergé sur le réseau de l'école (LLM_RESEAU_INTERNE=true), par exemple
+     *                      derrière un nom de machine interne. Une adresse IP privée l'est d'office.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
     public CorrecteurIALlm(@Value("${correction.ia.llm.url}") String url,
                            @Value("${correction.ia.llm.modele}") String modele,
                            @Value("${correction.ia.llm.cle:}") String cle,
                            @Value("${correction.ia.llm.delai-secondes:20}") long delaiSecondes,
                            @Value("${correction.ia.llm.effort-raisonnement:}") String effortRaisonnement,
+                           @Value("${correction.ia.llm.reseau-interne:false}") boolean reseauInterne,
                            ObjectMapper json) {
-        if (cle == null || cle.isBlank()) {
-            throw new IllegalStateException("correction.ia.fournisseur=llm exige une clé d'API : renseigner LLM_API_KEY "
-                    + "(dans l'environnement ou dans le fichier .env), ou repasser à CORRECTION_IA_FOURNISSEUR=simule.");
-        }
         URI adresse = URI.create(url);
+        boolean interne = estReseauInterne(url, reseauInterne);
         boolean local = "localhost".equals(adresse.getHost()) || "127.0.0.1".equals(adresse.getHost());
-        if (!"https".equals(adresse.getScheme()) && !local) {
-            throw new IllegalStateException("L'adresse du modèle doit être en https : la clé d'API ne doit pas circuler en clair.");
+        // Sur le réseau de l'école, la clé est facultative (Ollama n'en a pas, vLLM peut en avoir une avec --api-key)
+        if ((cle == null || cle.isBlank()) && !interne) {
+            throw new IllegalStateException("correction.ia.fournisseur=llm exige une clé d'API : renseigner LLM_API_KEY "
+                    + "(dans l'environnement ou dans le fichier .env), déclarer un modèle hébergé à l'école "
+                    + "(LLM_RESEAU_INTERNE=true), ou repasser à CORRECTION_IA_FOURNISSEUR=simule.");
+        }
+        if (!"https".equals(adresse.getScheme()) && !local && !interne) {
+            throw new IllegalStateException("L'adresse du modèle doit être en https : la clé d'API et les réponses ne doivent pas "
+                    + "circuler en clair sur Internet (http n'est accepté que sur le réseau de l'école).");
         }
         this.url = url;
         this.modele = modele;
-        this.cle = cle.trim();
+        this.cle = cle == null ? "" : cle.trim();
         this.delai = Duration.ofSeconds(Math.max(1, delaiSecondes));
         this.effortRaisonnement = effortRaisonnement == null ? "" : effortRaisonnement.trim();
         this.json = json;
         this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        log.warn("[CorrectionIA] Fournisseur externe actif (modèle « {} ») : le texte des réponses est envoyé à ce service.", modele);
+        if (interne) {
+            log.info("[CorrectionIA] Modèle hébergé à l'école (« {} ») : les réponses ne quittent pas le réseau de l'école.", modele);
+        } else {
+            log.warn("[CorrectionIA] Fournisseur externe actif (modèle « {} ») : le texte des réponses est envoyé à ce service.", modele);
+        }
+    }
+
+    /**
+     * V2 : le modèle est-il sur le réseau de l'école ? Oui s'il est déclaré comme tel, ou si son adresse est une IP privée
+     * (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, ou IPv6 locale fc00::/7). Un nom de machine n'est jamais présumé
+     * interne : il pourrait pointer vers Internet.
+     */
+    public static boolean estReseauInterne(String url, boolean declare) {
+        if (declare) return true;
+        String hote = URI.create(url).getHost();
+        if (hote == null) return false;
+        String h = hote.startsWith("[") ? hote.substring(1, hote.length() - 1) : hote;
+        if (!h.matches("[0-9.]+") && !h.contains(":")) return false; // nom de machine : pas de résolution DNS ici
+        try {
+            java.net.InetAddress ip = java.net.InetAddress.getByName(h);
+            if (ip.isSiteLocalAddress()) return true;
+            byte[] o = ip.getAddress();
+            return o.length == 16 && (o[0] & 0xfe) == 0xfc;
+        } catch (java.net.UnknownHostException e) {
+            return false;
+        }
     }
 
     @Override
@@ -148,13 +189,13 @@ public class CorrecteurIALlm implements CorrecteurIA {
     }
 
     private HttpResponse<String> envoyer(String corps) throws IOException, InterruptedException {
-        HttpRequest requete = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest.Builder requete = HttpRequest.newBuilder(URI.create(url))
                 .timeout(delai)
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + cle)
-                .POST(HttpRequest.BodyPublishers.ofString(corps))
-                .build();
-        return client.send(requete, HttpResponse.BodyHandlers.ofString());
+                .POST(HttpRequest.BodyPublishers.ofString(corps));
+        // Modèle de l'école sans clé : pas d'en-tête (un « Bearer » vide serait refusé par certains serveurs)
+        if (!cle.isEmpty()) requete.header("Authorization", "Bearer " + cle);
+        return client.send(requete.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private void pause(HttpResponse<String> reponse) throws InterruptedException {
