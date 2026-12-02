@@ -358,8 +358,60 @@ describe("V2 — usePassation : une seule session active par copie", () => {
     expect(result.current.erreurSoumission).toBeNull()
 
     vi.mocked(demarrerEpreuve).mockResolvedValue({ ...COPIE, sessionPassation: "s-b" })
-    act(() => result.current.reprendreIci())
+    await act(async () => {
+      await result.current.reprendreIci()
+    })
     await waitFor(() => expect(result.current.session).toBe("s-b"))
     expect(result.current.sessionRemplacee).toBe(false)
+  })
+
+  it("revue : onglet remplacé, son chrono s'arrête ; à la fin, il ne relance pas la copie (pas de vol de la session active)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.mocked(demarrerEpreuve).mockResolvedValue({ ...COPIE, sessionPassation: "s-a", tempsRestantSecondes: 3 })
+      vi.mocked(soumettreCopie).mockRejectedValue(conflit("SESSION_REMPLACEE"))
+      const { result } = monter()
+      await waitFor(() => expect(result.current.chargement).toBe(false))
+      await act(async () => {
+        await result.current.soumettre()
+      })
+      expect(result.current.sessionRemplacee).toBe(true)
+      const appels = vi.mocked(demarrerEpreuve).mock.calls.length
+      const remises = vi.mocked(soumettreCopie).mock.calls.length
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000)
+      })
+      expect(vi.mocked(demarrerEpreuve).mock.calls.length).toBe(appels)
+      expect(vi.mocked(soumettreCopie).mock.calls.length).toBe(remises)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("revue : « Continuer ici » ne débloque la page qu'une fois la copie reprise par le serveur", async () => {
+    vi.mocked(soumettreCopie).mockRejectedValue(conflit("SESSION_REMPLACEE"))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.chargement).toBe(false))
+    await act(async () => {
+      await result.current.soumettre()
+    })
+    let reprendre: (c: CopieEnCours) => void = () => {}
+    vi.mocked(demarrerEpreuve).mockImplementation(() => new Promise((ok) => { reprendre = ok }))
+    act(() => { void result.current.reprendreIci() })
+    // Reprise pas encore confirmée : la page reste bloquée, l'ancienne session ne repart pas
+    expect(result.current.sessionRemplacee).toBe(true)
+    await act(async () => { reprendre({ ...COPIE, sessionPassation: "s-b" }) })
+    await waitFor(() => expect(result.current.sessionRemplacee).toBe(false))
+    expect(result.current.session).toBe("s-b")
+  })
+
+  it("revue : la copie renvoyée par le quiz (sans session) garde la session de l'onglet", async () => {
+    const { result } = monter()
+    await waitFor(() => expect(result.current.session).toBe("s-a"))
+    act(() => result.current.remplacerCopie({ ...COPIE, versionReponses: 5, sessionPassation: null }))
+    // Attendre que la nouvelle copie soit prise en compte, puis vérifier la session
+    await waitFor(() => expect(result.current.copie?.versionReponses).toBe(5))
+    expect(result.current.session).toBe("s-a")
   })
 })

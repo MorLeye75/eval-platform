@@ -99,6 +99,14 @@
       "key": "motDePasseProvisoire",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "sessionPassation",
+      "value": ""
+    },
+    {
+      "key": "sessionCode",
+      "value": ""
     }
   ],
   "item": [
@@ -529,7 +537,9 @@
                   "}",
                   "if (jsonData.versionReponses !== undefined) {",
                   "    pm.collectionVariables.set('versionReponses', jsonData.versionReponses);",
-                  "}"
+                  "}",
+                  "// V2 : session de passation, renvoyée en X-Session-Passation par les requêtes de la copie",
+                  "if (jsonData.sessionPassation) pm.collectionVariables.set('sessionPassation', jsonData.sessionPassation);"
                 ],
                 "type": "text/javascript"
               }
@@ -606,7 +616,14 @@
                 "soumissions",
                 "{{soumissionId}}"
               ]
-            }
+            },
+            "header": [
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
+              }
+            ]
           }
         },
         {
@@ -627,6 +644,11 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
               }
             ],
             "body": {
@@ -748,7 +770,14 @@
                 "{{soumissionId}}",
                 "soumettre"
               ]
-            }
+            },
+            "header": [
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
+              }
+            ]
           }
         },
         {
@@ -779,6 +808,11 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
               }
             ],
             "url": {
@@ -827,7 +861,9 @@
                   "const copie = pm.response.json();",
                   "pm.collectionVariables.set('soumissionCodeId', copie.id);",
                   "if (copie.versionReponses !== undefined) pm.collectionVariables.set('versionCode', copie.versionReponses);",
-                  "if (copie.questions && copie.questions.length) pm.collectionVariables.set('questionCodeId', copie.questions[0].id);"
+                  "if (copie.questions && copie.questions.length) pm.collectionVariables.set('questionCodeId', copie.questions[0].id);",
+                  "// V2 : session de passation de cette copie",
+                  "if (copie.sessionPassation) pm.collectionVariables.set('sessionCode', copie.sessionPassation);"
                 ],
                 "type": "text/javascript"
               }
@@ -883,6 +919,11 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionCode}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
               }
             ],
             "url": {
@@ -931,7 +972,13 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionCode}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/soumissions/{{soumissionCodeId}}/soumettre",
               "host": [

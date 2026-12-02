@@ -254,8 +254,9 @@ public class SoumissionController {
     @PreAuthorize("hasRole('ETUDIANT') or hasRole('ENSEIGNANT') or hasRole('ADMIN')")
     public ResponseEntity<SoumissionDetailResponse> getDetail(
             @PathVariable Long id,
+            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        SoumissionDetailResponse response = soumissionService.getDetail(id, authentication.getName());
+        SoumissionDetailResponse response = soumissionService.getDetail(id, authentication.getName(), session);
         return ResponseEntity.ok(response);
     }
 }

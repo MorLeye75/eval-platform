@@ -155,8 +155,10 @@ class SecuriteIntegrationTest {
                 .andExpect(jsonPath("$.versionReponses").value(0))
                 .andReturn().getResponse().getContentAsString();
         Integer soumissionId = JsonPath.read(copie, "$.id");
+        String session = JsonPath.read(copie, "$.sessionPassation");
 
         mockMvc.perform(put("/soumissions/" + soumissionId + "/sauvegarder").header("Authorization", bearer)
+                        .header("X-Session-Passation", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reponses\":[],\"versionAttendue\":0}"))
                 .andExpect(status().isOk())
@@ -164,6 +166,7 @@ class SecuriteIntegrationTest {
 
         // Second onglet resté sur la version 0
         mockMvc.perform(put("/soumissions/" + soumissionId + "/sauvegarder").header("Authorization", bearer)
+                        .header("X-Session-Passation", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reponses\":[],\"versionAttendue\":0}"))
                 .andExpect(status().isConflict())

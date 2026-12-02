@@ -30,6 +30,8 @@ public class AntiTricheService {
     public static final int SEUIL_ALERTE_ELEVEE = 5;
     /** V2 : au-delà, les collages d'une même copie ne lèvent plus d'alerte. */
     public static final int COLLAGES_MAX = 20;
+    /** Revue : alertes « copie ouverte ailleurs » retenues au plus par copie. */
+    public static final int SESSIONS_MULTIPLES_MAX = 20;
 
     private final SoumissionRepository soumissionRepository;
     private final AlerteAntiTricheRepository alerteAntiTricheRepository;
@@ -109,7 +111,7 @@ public class AntiTricheService {
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new IllegalArgumentException("Type de signalement inconnu : " + signalement.type());
         }
-        if (type != TypeAlerte.COLLAGE_EXTERNE && type != TypeAlerte.ECRAN_ETENDU) {
+        if (type != TypeAlerte.COLLAGE_EXTERNE && type != TypeAlerte.ECRAN_ETENDU && type != TypeAlerte.PLEIN_ECRAN_IMPOSSIBLE) {
             throw new IllegalArgumentException("Ce type ne se signale pas depuis le navigateur : " + type);
         }
         Etudiant etudiant = soumissionAccesService.etudiantConnecte(userEmail);
@@ -123,6 +125,13 @@ public class AntiTricheService {
             if (deja > 0) return false;
             lever(soumission, type, NiveauAlerte.MODERE,
                     "Écran étendu détecté : un second écran est branché pendant l'épreuve.");
+            return true;
+        }
+        // Revue : plein écran impossible sur l'appareil ; l'étudiant compose quand même, l'enseignant le sait
+        if (type == TypeAlerte.PLEIN_ECRAN_IMPOSSIBLE) {
+            if (deja > 0) return false;
+            lever(soumission, type, NiveauAlerte.INFO,
+                    "Plein écran impossible sur l'appareil de l'étudiant : l'épreuve a été composée sans plein écran.");
             return true;
         }
         int longueur = signalement.longueur() == null ? 0 : signalement.longueur();
@@ -149,6 +158,10 @@ public class AntiTricheService {
 
     /** La copie vient d'être ouverte dans un autre onglet ou sur un autre appareil : l'ancienne session est coupée. */
     public void signalerSessionMultiple(Soumission soumission) {
+        // Plafonnée comme les collages : rouvrir la copie en boucle ne noie pas la supervision ni la base
+        if (alerteAntiTricheRepository.countBySoumissionIdAndType(soumission.getId(), TypeAlerte.SESSION_MULTIPLE) >= SESSIONS_MULTIPLES_MAX) {
+            return;
+        }
         lever(soumission, TypeAlerte.SESSION_MULTIPLE, NiveauAlerte.MODERE,
                 "Copie ouverte dans un autre onglet ou sur un autre appareil pendant l'épreuve.");
     }

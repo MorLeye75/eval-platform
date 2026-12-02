@@ -75,6 +75,26 @@ class AdminVueEnsembleIntegrationTest {
     }
 
     @Test
+    @DisplayName("Revue : évaluation à tirage (2 questions sur 4) : la note est ramenée sur le barème tiré, pas sur toutes les questions")
+    void statistiquesAvecTirage() throws Exception {
+        Promotion promo = promotion("Promo-tirage-" + UUID.randomUUID());
+        Long evaluation = evaluation(StatutEvaluation.EN_COURS, promo);
+        transactionTemplate.executeWithoutResult(tx -> {
+            Evaluation e = evaluationRepository.findById(evaluation).orElseThrow();
+            e.addQuestion(new QuestionOuverte("Question trois", 3, 5.0));
+            e.addQuestion(new QuestionOuverte("Question quatre", 4, 5.0));
+            e.setNombreQuestionsTirees(2);
+            evaluationRepository.save(e);
+        });
+        Long copie = soumissionService.demarrerOuReprendre(evaluation, nouvelEtudiant(promo)).getId();
+        noter(copie, StatutSoumission.EVALUE, 10.0);                      // 10 sur un barème tiré de 10 → 20 / 20
+
+        String corps = mockMvc.perform(get("/admin/statistiques").header("Authorization", bearer("admin@ept.sn", "admin123")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((List<Double>) JsonPath.read(corps, "$.promotions[?(@.nom=='" + promo.getNom() + "')].moyenneSur20")).containsExactly(20.0);
+    }
+
+    @Test
     @DisplayName("Supervision globale : évaluation en cours avec ses effectifs, alertes les plus récentes d'abord")
     void supervision() throws Exception {
         Promotion promotion = promotion("Promo-sup-" + UUID.randomUUID());

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
  * V2 — Signalement anti-triche envoyé par le navigateur pendant l'épreuve. Jamais le texte collé : seulement sa
  * longueur et la question concernée.
  *
- * @param type       {@code COLLAGE_EXTERNE} ou {@code ECRAN_ETENDU}
+ * @param type       {@code COLLAGE_EXTERNE}, {@code ECRAN_ETENDU} ou {@code PLEIN_ECRAN_IMPOSSIBLE}
  * @param longueur   nombre de caractères collés (collage)
  * @param questionId question dans laquelle le texte a été collé, si connue
  */

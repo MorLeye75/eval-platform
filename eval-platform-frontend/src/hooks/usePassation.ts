@@ -12,6 +12,7 @@ import {
   signalerChangementOnglet,
   signalerCollage,
   signalerEcranEtendu,
+  signalerPleinEcranImpossible,
   estCopieVerrouillee,
   estSessionRemplacee,
   memesReponses,
@@ -112,7 +113,8 @@ export function usePassation<T>({
   const { tempsRestant, tempsRestantFormate, recaler } = useExamTimer({
     dureeSecondes: copie?.tempsRestantSecondes ?? 0,
     onExpire: () => void finDuChrono(),
-    enabled: pret && enCours,
+    // Revue : arrêté dans un onglet remplacé, sinon sa fin relançait la copie et coupait la session active
+    enabled: pret && enCours && !sessionRemplacee,
   })
 
   const { derniereSauvegarde, erreurSauvegarde, refusSauvegarde, sauvegarderMaintenant, marquerSauvegarde } =
@@ -179,7 +181,7 @@ export function usePassation<T>({
    * Lecture par la reprise, qui ne modifie pas une copie dans les temps (et clôture une copie expirée).
    */
   async function finDuChrono() {
-    if (!copie || termine.current) return
+    if (!copie || termine.current || sessionRemplacee) return
     try {
       const serveur = await demarrerEpreuve(evaluationId!)
       if (serveur.statut === "EN_COURS" && serveur.tempsRestantSecondes > 0) {
@@ -258,7 +260,8 @@ export function usePassation<T>({
   // Anti-triche : compteur repris du serveur, chaque nouvelle sortie lui est signalée (il fait foi)
   const { changementsOnglet, setChangementsOnglet } = useAntiCheat({
     initialCount: copie?.nbChangementsOnglet ?? 0,
-    enabled: pret && enCours && !soumissionEnCours,
+    // Revue : un onglet remplacé ne signale plus rien (ses sorties ne concernent pas la copie active)
+    enabled: pret && enCours && !soumissionEnCours && !sessionRemplacee,
     onTabSwitch: () => {
       if (!copie) return
       signalerChangementOnglet(copie.id)
@@ -271,7 +274,7 @@ export function usePassation<T>({
 
   // V2 : plein écran exigé, collage venu de l'extérieur, écran étendu (indices pour l'enseignant)
   const surveillanceActive = pret && enCours && !soumissionEnCours && !sessionRemplacee
-  const { pleinEcranRequis, entrerPleinEcran } = useSurveillance({
+  const { pleinEcranRequis, pleinEcranImpossible, entrerPleinEcran } = useSurveillance({
     actif: surveillanceActive,
     pleinEcranExige: !!copie?.pleinEcranExige,
     seuilCollage: copie?.seuilCollage ?? 30,
@@ -285,6 +288,9 @@ export function usePassation<T>({
     },
     onEcranEtendu: () => {
       if (copie) signalerEcranEtendu(copie.id).catch(() => {})
+    },
+    onPleinEcranImpossible: () => {
+      if (copie) signalerPleinEcranImpossible(copie.id).catch(() => {})
     },
   })
 
@@ -314,19 +320,23 @@ export function usePassation<T>({
     /** V2 : la copie a été reprise dans une autre session ; cette page est bloquée jusqu'à « Continuer ici ». */
     sessionRemplacee,
     /** V2 : reprend la copie dans cet onglet (l'autre session est coupée, l'enseignant en est averti). */
-    reprendreIci: () => {
-      setSessionRemplacee(false)
-      refetch()
+    reprendreIci: async () => {
+      // Débloqué seulement une fois la copie reprise par le serveur (nouvelle session) : jamais avec l'ancienne
+      const reprise = await refetch()
+      if (reprise.data && !reprise.isError) setSessionRemplacee(false)
     },
     /** V2 : un refus SESSION_REMPLACEE reçu ailleurs (quiz : question suivante). */
     marquerSessionRemplacee: () => setSessionRemplacee(true),
     /** V2 : plein écran exigé et pas en plein écran : l'épreuve est masquée. */
     pleinEcranRequis,
+    pleinEcranImpossible,
     entrerPleinEcran,
     pleinEcranExige: !!copie?.pleinEcranExige,
     /** Session de cet onglet, à joindre aux appels de la passation. */
     session,
     /** Remplace la copie par celle renvoyée par le serveur (quiz : question suivante). */
-    remplacerCopie: (nouvelle: CopieEnCours) => queryClient.setQueryData(["passation", evaluationId], nouvelle),
+    // Le serveur ne renvoie la session qu'au démarrage : celle de l'onglet est gardée
+    remplacerCopie: (nouvelle: CopieEnCours) => queryClient.setQueryData<CopieEnCours>(["passation", evaluationId],
+      (ancienne) => ({ ...nouvelle, sessionPassation: nouvelle.sessionPassation ?? ancienne?.sessionPassation ?? null })),
   }
 }

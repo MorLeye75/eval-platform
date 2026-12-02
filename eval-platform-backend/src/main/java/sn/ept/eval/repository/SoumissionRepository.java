@@ -140,11 +140,28 @@ public interface SoumissionRepository extends JpaRepository<Soumission, Long> {
     interface NoteCopie {
         Long getPromotionId();
         Double getNote();
+        /** Somme des points de toutes les questions de l'évaluation. */
         Double getBareme();
+        Long getNbQuestions();
+        Integer getTirees();
+
+        /**
+         * Revue : barème de la copie, comme {@link sn.ept.eval.model.Evaluation#baremeParCopie()} : avec un tirage, les
+         * questions valent toutes les mêmes points, la copie est notée sur les seules questions tirées.
+         */
+        default Double baremeParCopie() {
+            Double total = getBareme();
+            long n = getNbQuestions() == null ? 0 : getNbQuestions();
+            Integer k = getTirees();
+            if (total == null || n == 0 || k == null || k <= 0 || k >= n) return total;
+            return total / n * k;
+        }
     }
 
     @Query("select s.etudiant.promotion.id as promotionId, s.noteFinale as note,"
-            + " (select sum(q.points) from Question q where q.evaluation.id = s.evaluation.id) as bareme"
+            + " (select sum(q.points) from Question q where q.evaluation.id = s.evaluation.id) as bareme,"
+            + " (select count(q) from Question q where q.evaluation.id = s.evaluation.id) as nbQuestions,"
+            + " s.evaluation.nombreQuestionsTirees as tirees"
             + " from Soumission s where s.statut = sn.ept.eval.model.enums.StatutSoumission.EVALUE and s.noteFinale is not null")
     List<NoteCopie> notesDesCopiesNotees();
 }

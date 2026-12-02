@@ -116,8 +116,9 @@ public class AdminVueEnsembleService {
         Map<Long, List<Double>> parPromotion = new HashMap<>();
         List<Double> toutes = new ArrayList<>();
         for (NoteCopie n : notees) {
-            if (n.getBareme() == null || n.getBareme() <= 0) continue;   // évaluation sans barème : pas de note sur 20 possible
-            double sur20 = StatistiquesEvaluationService.sur20(n.getNote(), n.getBareme());
+            Double bareme = n.baremeParCopie();   // revue : barème tiré (V22), pas celui de toutes les questions
+            if (bareme == null || bareme <= 0) continue;   // évaluation sans barème : pas de note sur 20 possible
+            double sur20 = StatistiquesEvaluationService.sur20(n.getNote(), bareme);
             toutes.add(sur20);
             parPromotion.computeIfAbsent(n.getPromotionId(), k -> new ArrayList<>()).add(sur20);
         }

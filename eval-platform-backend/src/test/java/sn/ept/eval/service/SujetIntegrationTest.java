@@ -76,18 +76,22 @@ class SujetIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat((List<Integer>) JsonPath.read(reprise, "$.questions[*].id")).isEqualTo(questionIds);
         assertThat((List<String>) JsonPath.read(reprise, "$.questions[*].enonce")).isEqualTo(enonces);
+        // Reprise sans en-tête = autre onglet : c'est désormais sa session qui est active
+        String session = JsonPath.read(reprise, "$.sessionPassation");
 
         // Une question non tirée pour cette copie est refusée
         List<Integer> toutes = JsonPath.read(mockMvc.perform(get("/enseignant/evaluations/" + evaluationId).header("Authorization", prof))
                 .andReturn().getResponse().getContentAsString(), "$.questions[*].id");
         Integer horsSujet = toutes.stream().filter(id -> !questionIds.contains(id)).findFirst().orElseThrow();
         mockMvc.perform(put("/soumissions/" + copieId + "/sauvegarder").header("Authorization", etudiant)
+                        .header("X-Session-Passation", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reponses\":[{\"questionId\":" + horsSujet + ",\"choixIds\":[]}]}"))
                 .andExpect(status().isBadRequest());
 
         // Remise d'une copie vide : correction automatique sur les seules questions tirées (QCM), barème 4
-        mockMvc.perform(post("/soumissions/" + copieId + "/soumettre").header("Authorization", etudiant)).andExpect(status().isOk());
+        mockMvc.perform(post("/soumissions/" + copieId + "/soumettre").header("Authorization", etudiant)
+                .header("X-Session-Passation", session)).andExpect(status().isOk());
         attendreStatut(copieId, StatutSoumission.EVALUE);
         mockMvc.perform(get("/enseignant/soumissions/" + copieId + "/copie").header("Authorization", prof))
                 .andExpect(status().isOk())

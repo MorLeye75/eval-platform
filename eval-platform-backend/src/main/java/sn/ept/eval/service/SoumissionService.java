@@ -137,7 +137,8 @@ public class SoumissionService {
         }
 
         SoumissionDetailResponse reponse = completer(soumissionMapper.versDetail(soumission), soumission);
-        reponse.setSessionPassation(gererSession ? attribuerSession(soumission, session) : soumission.getSessionPassation());
+        // La session n'est jamais renvoyée ailleurs que par ce démarrage : la lire ne doit pas permettre de la reprendre
+        reponse.setSessionPassation(gererSession ? attribuerSession(soumission, session) : null);
         return reponse;
     }
 
@@ -157,10 +158,13 @@ public class SoumissionService {
         return nouvelle;
     }
 
-    /** Refuse une action venue d'une session remplacée. Sans identifiant (anciens clients, outils) : pas de contrôle. */
+    /**
+     * Refuse une action qui ne vient pas de la session active de la copie, en-tête absent compris : sans ce contrôle
+     * strict, omettre X-Session-Passation contournait la session unique. Une copie sans session (créée avant la V2,
+     * ou par le service sans onglet) n'est pas concernée.
+     */
     private static void verifierSession(Soumission soumission, String session) {
-        if (session != null && !session.isBlank() && soumission.getSessionPassation() != null
-                && !session.equals(soumission.getSessionPassation())) {
+        if (soumission.getSessionPassation() != null && !soumission.getSessionPassation().equals(session)) {
             throw new SessionRemplaceeException("Cette copie a été ouverte dans un autre onglet ou sur un autre appareil. "
                     + "Rechargez la page pour continuer ici.");
         }
@@ -319,9 +323,7 @@ public class SoumissionService {
             throw new IllegalArgumentException("Cette évaluation n'est pas un quiz chronométré.");
         }
         quizService.passerALaSuivante(soumission, questionsQuiz, indexActuel);
-        SoumissionDetailResponse reponse = completer(soumissionMapper.versDetail(soumission), soumission);
-        reponse.setSessionPassation(soumission.getSessionPassation());
-        return reponse;
+        return completer(soumissionMapper.versDetail(soumission), soumission);
     }
 
     /**
@@ -331,11 +333,21 @@ public class SoumissionService {
      */
     @Transactional(readOnly = true)
     public SoumissionDetailResponse getDetail(Long soumissionId, String userEmail) {
+        return getDetail(soumissionId, userEmail, null);
+    }
+
+    /**
+     * V2 : pendant la composition, l'étudiant ne reçoit les énoncés que depuis la session active de sa copie (en-tête
+     * X-Session-Passation) ; sinon un second appareil lirait le sujet sans reprendre la copie, donc sans être signalé.
+     */
+    @Transactional(readOnly = true)
+    public SoumissionDetailResponse getDetail(Long soumissionId, String userEmail, String session) {
         Soumission soumission = soumissionAccesService.copieConsultable(soumissionId, userEmail);
         boolean consulteeParSonEtudiant = soumission.getEtudiant().getEmail().equalsIgnoreCase(userEmail);
         boolean enComposition = soumission.getStatut() == StatutSoumission.EN_COURS
                 && !tempsEpreuveService.estDepassee(finEpreuve(soumission));
-        if (consulteeParSonEtudiant && !enComposition) {
+        boolean sessionActive = soumission.getSessionPassation() == null || soumission.getSessionPassation().equals(session);
+        if (consulteeParSonEtudiant && (!enComposition || !sessionActive)) {
             return soumissionMapper.versDetailSansQuestions(soumission);
         }
         // Enseignant ou administrateur : toute la copie, même d'un quiz (sa question en cours ne concerne que l'étudiant)

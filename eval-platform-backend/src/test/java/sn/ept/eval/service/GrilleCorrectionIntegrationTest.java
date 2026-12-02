@@ -86,6 +86,7 @@ class GrilleCorrectionIntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(copie).doesNotContain("grille").doesNotContain("Résultat attendu");
         Long copieId = ((Number) JsonPath.read(copie, "$.id")).longValue();
+        String session = JsonPath.read(copie, "$.sessionPassation");
         Integer questionId = JsonPath.read(copie, "$.questions[0].id");
         String enonce = JsonPath.read(copie, "$.questions[0].enonce");
         Matcher m = Pattern.compile("Calculez (\\d+) au carré").matcher(enonce);
@@ -93,10 +94,12 @@ class GrilleCorrectionIntegrationTest {
         long n = Long.parseLong(m.group(1));
 
         mockMvc.perform(put("/soumissions/" + copieId + "/sauvegarder").header("Authorization", etudiant)
+                        .header("X-Session-Passation", session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reponses\":[{\"questionId\":" + questionId + ",\"texteSoumis\":\"" + n + " fois " + n + "\"}]}"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/soumissions/" + copieId + "/soumettre").header("Authorization", etudiant)).andExpect(status().isOk());
+        mockMvc.perform(post("/soumissions/" + copieId + "/soumettre").header("Authorization", etudiant)
+                .header("X-Session-Passation", session)).andExpect(status().isOk());
         attendreStatut(copieId, StatutSoumission.EN_CORRECTION);
 
         Long reponseId = jdbcTemplate.queryForObject("select id from reponses_etudiant where soumission_id = ?", Long.class, copieId);

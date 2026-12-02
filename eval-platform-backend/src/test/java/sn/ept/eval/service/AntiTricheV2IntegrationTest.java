@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -116,13 +117,24 @@ class AntiTricheV2IntegrationTest {
     }
 
     @Test
+    @DisplayName("Revue : plein écran impossible sur l'appareil (iPhone) : l'étudiant compose, une seule alerte pour l'enseignant")
+    void pleinEcranImpossible() throws Exception {
+        Long copieId = ((Number) JsonPath.read(demarrer(null), "$.id")).longValue();
+        signaler(copieId, "{\"type\":\"PLEIN_ECRAN_IMPOSSIBLE\"}").andExpect(jsonPath("$.signale").value(true));
+        signaler(copieId, "{\"type\":\"PLEIN_ECRAN_IMPOSSIBLE\"}").andExpect(jsonPath("$.signale").value(false));
+        assertThat(alertes(copieId, "PLEIN_ECRAN_IMPOSSIBLE")).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Signalement inconnu ou copie remise : 400 pour un type inconnu, rien d'enregistré après la remise")
     void signalementsHorsCadre() throws Exception {
-        Long copieId = ((Number) JsonPath.read(demarrer(null), "$.id")).longValue();
+        String depart = demarrer(null);
+        Long copieId = ((Number) JsonPath.read(depart, "$.id")).longValue();
+        String session = JsonPath.read(depart, "$.sessionPassation");
         mockMvc.perform(post("/soumissions/" + copieId + "/signalements").header("Authorization", jeton)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"INVENTE\"}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/soumissions/" + copieId + "/soumettre").header("Authorization", jeton)).andExpect(status().isOk());
+        mockMvc.perform(avecSession(post("/soumissions/" + copieId + "/soumettre"), session)).andExpect(status().isOk());
         signaler(copieId, "{\"type\":\"COLLAGE_EXTERNE\",\"longueur\":500}").andExpect(jsonPath("$.signale").value(false));
         assertThat(alertes(copieId, "COLLAGE_EXTERNE")).isZero();
     }
@@ -142,6 +154,61 @@ class AntiTricheV2IntegrationTest {
             remise.setPleinEcranExige(false);
             evaluationRepository.save(remise);
         }
+    }
+
+    @Test
+    @DisplayName("Revue : sans en-tête de session, sauvegarder et remettre une copie qui a une session sont refusés (plus de contournement)")
+    void sansSessionRefuse() throws Exception {
+        String session = JsonPath.read(demarrer(null), "$.sessionPassation");
+        Long copieId = ((Number) JsonPath.read(demarrer(session), "$.id")).longValue();
+
+        mockMvc.perform(avecSession(put("/soumissions/" + copieId + "/sauvegarder"), null)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reponses\":[]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SESSION_REMPLACEE"));
+        mockMvc.perform(avecSession(post("/soumissions/" + copieId + "/soumettre"), null))
+                .andExpect(status().isConflict());
+        mockMvc.perform(avecSession(put("/soumissions/" + copieId + "/sauvegarder"), session)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reponses\":[]}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Revue : la lecture de la copie ne divulgue jamais la session ; sans la bonne session, pas d'énoncés pendant la composition")
+    void lectureSansFuite() throws Exception {
+        String session = JsonPath.read(demarrer(null), "$.sessionPassation");
+        Long copieId = ((Number) JsonPath.read(demarrer(session), "$.id")).longValue();
+
+        String sans = mockMvc.perform(avecSession(get("/soumissions/" + copieId), null))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(sans).doesNotContain(session);
+        assertThat((List<?>) JsonPath.read(sans, "$.questions")).isEmpty();
+
+        String avec = mockMvc.perform(avecSession(get("/soumissions/" + copieId), session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(avec).doesNotContain(session);
+        assertThat((List<?>) JsonPath.read(avec, "$.questions")).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("Revue : le quiz ne renvoie pas la session en passant à la question suivante")
+    void quizSansFuite() throws Exception {
+        evaluationId = evaluationRepository.findAll().stream().filter(e -> e.getTitre().contains("Quiz chronométré"))
+                .findFirst().orElseThrow().getId();
+        String session = JsonPath.read(demarrer(null), "$.sessionPassation");
+        Long copieId = ((Number) JsonPath.read(demarrer(session), "$.id")).longValue();
+        String suivante = mockMvc.perform(avecSession(post("/soumissions/" + copieId + "/quiz/suivante"), session)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"indexActuel\":0}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(suivante).doesNotContain(session);
+    }
+
+    @Test
+    @DisplayName("Revue : ouvrir la copie ailleurs en boucle ne crée pas plus de 20 alertes SESSION_MULTIPLE")
+    void sessionsMultiplesPlafonnees() throws Exception {
+        Long copieId = ((Number) JsonPath.read(demarrer(null), "$.id")).longValue();
+        for (int i = 0; i < 25; i++) demarrer(null);
+        assertThat(alertes(copieId, "SESSION_MULTIPLE")).isEqualTo(20);
     }
 
     // ------------------------------------------------------------------ outils

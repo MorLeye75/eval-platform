@@ -11,5 +11,7 @@ public enum TypeAlerte {
     /** Second écran branché pendant l'épreuve (navigateurs qui l'indiquent). */
     ECRAN_ETENDU,
     /** Copie ouverte dans un autre onglet ou sur un autre appareil : l'ancienne session est coupée. */
-    SESSION_MULTIPLE
+    SESSION_MULTIPLE,
+    /** Plein écran exigé mais impossible sur l'appareil (iPhone, refus du navigateur) : l'étudiant compose sans. */
+    PLEIN_ECRAN_IMPOSSIBLE
 }

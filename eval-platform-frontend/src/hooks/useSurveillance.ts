@@ -13,6 +13,15 @@ interface UseSurveillanceOptions {
   onCollageExterne?: (longueur: number, questionId: number | null) => void
   /** Second écran branché (navigateurs qui exposent screen.isExtended). */
   onEcranEtendu?: () => void
+  /** Revue : plein écran exigé mais impossible (appareil sans plein écran, refus du navigateur), signalé une fois. */
+  onPleinEcranImpossible?: () => void
+}
+
+/** Le navigateur sait-il passer la page en plein écran ? (Safari sur iPhone : non ; cadre qui l'interdit : non) */
+function pleinEcranDisponible() {
+  if (typeof document === "undefined") return false
+  if (document.fullscreenEnabled === false) return false
+  return typeof document.documentElement.requestFullscreen === "function"
 }
 
 /** Espaces et retours à la ligne ignorés : un copier-coller interne reformaté par l'éditeur reste reconnu. */
@@ -40,12 +49,22 @@ export function useSurveillance({
   onSortiePleinEcran,
   onCollageExterne,
   onEcranEtendu,
+  onPleinEcranImpossible,
 }: UseSurveillanceOptions) {
   const [pleinEcran, setPleinEcran] = useState(() => typeof document !== "undefined" && !!document.fullscreenElement)
-  const rappels = useRef({ onSortiePleinEcran, onCollageExterne, onEcranEtendu })
+  // Revue : impossible sur cet appareil (ou refusé) : l'épreuve n'est pas bloquée, l'enseignant en est prévenu
+  const [refuse, setRefuse] = useState(false)
+  const pleinEcranImpossible = pleinEcranExige && (refuse || !pleinEcranDisponible())
+  const rappels = useRef({ onSortiePleinEcran, onCollageExterne, onEcranEtendu, onPleinEcranImpossible })
   useEffect(() => {
-    rappels.current = { onSortiePleinEcran, onCollageExterne, onEcranEtendu }
+    rappels.current = { onSortiePleinEcran, onCollageExterne, onEcranEtendu, onPleinEcranImpossible }
   })
+  const impossibleSignale = useRef(false)
+  useEffect(() => {
+    if (!actif || !pleinEcranImpossible || impossibleSignale.current) return
+    impossibleSignale.current = true
+    rappels.current.onPleinEcranImpossible?.()
+  }, [actif, pleinEcranImpossible])
 
   // ---------- Plein écran
   useEffect(() => {
@@ -60,11 +79,19 @@ export function useSurveillance({
   }, [actif, pleinEcranExige])
 
   const entrerPleinEcran = useCallback(async () => {
+    if (!pleinEcranDisponible()) {
+      setRefuse(true)
+      return
+    }
     try {
-      await document.documentElement.requestFullscreen?.()
-      setPleinEcran(!!document.fullscreenElement)
+      await document.documentElement.requestFullscreen()
+      const dedans = !!document.fullscreenElement
+      setPleinEcran(dedans)
+      if (!dedans) setRefuse(true)
     } catch {
-      // refusé par le navigateur (pas de geste utilisateur, iframe) : l'écran de demande reste affiché
+      // Revue : refusé par le navigateur. Ne jamais laisser l'étudiant bloqué devant le bouton pendant que le temps
+      // s'écoule : il compose sans plein écran, et l'enseignant en est prévenu (signalement unique)
+      setRefuse(true)
     }
   }, [])
 
@@ -112,8 +139,10 @@ export function useSurveillance({
   }, [actif])
 
   return {
-    /** L'épreuve doit être masquée : plein écran exigé et pas (ou plus) en plein écran. */
-    pleinEcranRequis: actif && pleinEcranExige && !pleinEcran,
+    /** L'épreuve doit être masquée : plein écran exigé, possible, et pas (ou plus) en plein écran. */
+    pleinEcranRequis: actif && pleinEcranExige && !pleinEcran && !pleinEcranImpossible,
+    /** Plein écran exigé mais impossible sur cet appareil : l'étudiant compose sans, l'enseignant est prévenu. */
+    pleinEcranImpossible: actif && pleinEcranImpossible,
     entrerPleinEcran,
   }
 }

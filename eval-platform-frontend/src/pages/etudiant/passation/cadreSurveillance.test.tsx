@@ -36,10 +36,20 @@ describe("V2 — cadre de l'épreuve surveillée", () => {
     expect(reprendreIci).toHaveBeenCalled()
   })
 
-  it("plein écran exigé et quitté : épreuve masquée jusqu'au retour en plein écran", () => {
+  it("plein écran exigé et quitté : épreuve masquée (mais gardée en place) jusqu'au retour en plein écran", () => {
     const { entrerPleinEcran } = afficher({ pleinEcranExige: true, pleinEcranRequis: true })
-    expect(screen.queryByText("Question 1")).toBeNull()
+    // Revue : toujours montée (éditeur, chrono de la question), seulement cachée et retirée de la lecture d'écran
+    const question = screen.getByText("Question 1")
+    expect(question.closest("[hidden]")).not.toBeNull()
+    expect(question.closest("[aria-hidden='true']")).not.toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /Passer en plein écran/ }))
     expect(entrerPleinEcran).toHaveBeenCalled()
+  })
+
+  it("revue : plein écran impossible sur l'appareil : l'épreuve s'affiche, avec une explication", () => {
+    afficher({ pleinEcranExige: true, pleinEcranImpossible: true })
+    const question = screen.getByText("Question 1")
+    expect(question.closest("[hidden]")).toBeNull()
+    expect(screen.getByRole("status").textContent).toContain("ne permet pas le plein écran")
   })
 })

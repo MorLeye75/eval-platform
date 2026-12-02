@@ -147,6 +147,7 @@ Si le schéma et les entités divergent, l'application ne démarre pas et Hibern
 | `V22__sujets_personnalises.sql` | V2 : mélange des questions et des choix, tirage, paramètres des questions, graine du sujet de chaque copie |
 | `V23__grille_correction.sql` | V2.1 : grille de correction des questions ouvertes, transmise au modèle d'IA |
 | `V24__reclamations.sql` | V2.1 : réclamations des étudiants, date de publication des résultats, notifications RECLAMATION_DEPOSEE et RECLAMATION_TRAITEE |
+| `V25__alerte_plein_ecran_impossible.sql` | Revue V2.1 : alerte PLEIN_ECRAN_IMPOSSIBLE (plein écran exigé mais impossible sur l'appareil) |
 
 ## API
 
@@ -221,12 +222,12 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | GET | `/enseignant/evaluations/{id}/export/detail-csv` | enseignant | CSV du détail par question : une ligne par étudiant et par question (DS-09) |
 | GET | `/enseignant/evaluations/{id}/export/csv` | enseignant (propriétaire) | résultats en CSV (UTF-8 BOM, « ; »), une ligne par étudiant attendu, absents compris (DS-09) |
 | GET | `/enseignant/supervision/{id}` | enseignant (propriétaire) | avancement en lecture seule d'une évaluation ouverte : état de chaque étudiant, réponses données, alertes anti-triche ; à relire toutes les 15 s (DS-17) |
-| POST | `/soumissions/evaluations/{id}/demarrer` | étudiant | démarre ou reprend une épreuve (copie expirée clôturée, copie remise sans questions) ; V2 : renvoie `sessionPassation`, à joindre en en-tête `X-Session-Passation` aux sauvegardes, à la remise et au quiz (une autre session reçoit 409 `SESSION_REMPLACEE`) |
+| POST | `/soumissions/evaluations/{id}/demarrer` | étudiant | démarre ou reprend une épreuve (copie expirée clôturée, copie remise sans questions) ; V2 : renvoie `sessionPassation`, à joindre en en-tête `X-Session-Passation` aux sauvegardes, à la remise et au quiz (une autre session, ou l'en-tête absent, reçoit 409 `SESSION_REMPLACEE`) ; la session n'est renvoyée que par ce démarrage |
 | PUT | `/soumissions/{id}/sauvegarder` | étudiant | sauvegarde automatique des réponses (toutes les 30 s) ; corps `{ reponses, versionAttendue }` |
 | POST | `/soumissions/{id}/soumettre` | étudiant | soumission finale et correction asynchrone |
 | POST | `/soumissions/{id}/changement-onglet` | étudiant | signalement anti-triche (changement d'onglet ou sortie du plein écran) |
-| POST | `/soumissions/{id}/signalements` | étudiant | V2 : `{ type: COLLAGE_EXTERNE, longueur, questionId }` ou `{ type: ECRAN_ETENDU }` ; jamais le texte collé |
-| GET | `/soumissions/{id}` | étudiant (sa copie), enseignant (ses évaluations), admin | détail d'une copie |
+| POST | `/soumissions/{id}/signalements` | étudiant | V2 : `{ type: COLLAGE_EXTERNE, longueur, questionId }` ou `{ type: ECRAN_ETENDU }` ou `{ type: PLEIN_ECRAN_IMPOSSIBLE }` (plein écran exigé mais impossible sur l'appareil : l'étudiant compose sans) ; jamais le texte collé |
+| GET | `/soumissions/{id}` | étudiant (sa copie), enseignant (ses évaluations), admin | détail d'une copie ; pendant la composition, l'étudiant ne reçoit les énoncés que depuis sa session active (`X-Session-Passation`) |
 
 ### Erreurs
 

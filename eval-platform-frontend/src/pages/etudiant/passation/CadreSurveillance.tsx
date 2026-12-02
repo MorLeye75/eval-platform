@@ -9,6 +9,8 @@ interface CadreSurveillanceProps {
   pleinEcranRequis: boolean
   entrerPleinEcran: () => void
   pleinEcranExige: boolean
+  /** Revue : plein écran exigé mais impossible sur cet appareil (l'épreuve s'affiche, l'enseignant est prévenu). */
+  pleinEcranImpossible?: boolean
   children: ReactNode
 }
 
@@ -22,6 +24,7 @@ export default function CadreSurveillance({
   pleinEcranRequis,
   entrerPleinEcran,
   pleinEcranExige,
+  pleinEcranImpossible = false,
   children,
 }: CadreSurveillanceProps) {
   if (sessionRemplacee) {
@@ -41,21 +44,28 @@ export default function CadreSurveillance({
       </EtatPassation>
     )
   }
-  if (pleinEcranRequis) {
-    return (
-      <EtatPassation message="Cette épreuve se passe en plein écran. Le temps continue de s'écouler." retour={false}>
-        <Button size="lg" onClick={entrerPleinEcran}>
-          <Maximize className="mr-1 size-4" aria-hidden />
-          Passer en plein écran
-        </Button>
-        <p className="max-w-md text-xs text-muted-foreground">
-          Chaque sortie du plein écran est signalée à l'enseignant, comme un changement d'onglet.
-        </p>
-      </EtatPassation>
-    )
-  }
   return (
     <>
+      {pleinEcranRequis && (
+        <EtatPassation message="Cette épreuve se passe en plein écran. Le temps continue de s'écouler." retour={false}>
+          <Button size="lg" onClick={entrerPleinEcran}>
+            <Maximize className="mr-1 size-4" aria-hidden />
+            Passer en plein écran
+          </Button>
+          <p className="max-w-md text-xs text-muted-foreground">
+            Chaque sortie du plein écran est signalée à l'enseignant, comme un changement d'onglet.
+          </p>
+        </EtatPassation>
+      )}
+      {/* Revue : l'épreuve reste montée pendant la demande de plein écran (éditeur de code, chrono de la question) ;
+          elle est seulement cachée, y compris des lecteurs d'écran */}
+      <div hidden={pleinEcranRequis} aria-hidden={pleinEcranRequis || undefined}>
+      {pleinEcranImpossible && (
+        <p role="status" className="mx-auto mb-3 max-w-4xl rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs">
+          Cet appareil ne permet pas le plein écran demandé pour cette épreuve : vous composez normalement, et
+          l'enseignant en est informé.
+        </p>
+      )}
       <p className="mx-auto mb-3 flex max-w-4xl items-start gap-2 px-1 text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span>
@@ -65,6 +75,7 @@ export default function CadreSurveillance({
         </span>
       </p>
       {children}
+      </div>
     </>
   )
 }

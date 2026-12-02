@@ -74,6 +74,30 @@ describe("V2 — surveillance pendant l'épreuve", () => {
     expect(result.current.pleinEcranRequis).toBe(true)
   })
 
+  it("revue : appareil sans plein écran (iPhone) : l'épreuve n'est pas bloquée, l'enseignant est prévenu une fois", () => {
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: undefined })
+    const onPleinEcranImpossible = vi.fn()
+    const { result, rerender } = renderHook(() =>
+      useSurveillance({ actif: true, pleinEcranExige: true, seuilCollage: 30, onPleinEcranImpossible }))
+    rerender()
+    expect(result.current.pleinEcranRequis).toBe(false)
+    expect(result.current.pleinEcranImpossible).toBe(true)
+    expect(onPleinEcranImpossible).toHaveBeenCalledTimes(1)
+  })
+
+  it("revue : plein écran refusé par le navigateur : l'épreuve s'affiche, l'enseignant est prévenu, rien d'avalé en silence", async () => {
+    const requestFullscreen = vi.fn(async () => { throw new Error("refusé") })
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: requestFullscreen })
+    const onPleinEcranImpossible = vi.fn()
+    const { result } = renderHook(() =>
+      useSurveillance({ actif: true, pleinEcranExige: true, seuilCollage: 30, onPleinEcranImpossible }))
+    expect(result.current.pleinEcranRequis).toBe(true)
+    await act(() => result.current.entrerPleinEcran())
+    expect(result.current.pleinEcranRequis).toBe(false)
+    expect(result.current.pleinEcranImpossible).toBe(true)
+    expect(onPleinEcranImpossible).toHaveBeenCalledTimes(1)
+  })
+
   it("plein écran non exigé : jamais masquée", () => {
     const { result } = renderHook(() => useSurveillance({ actif: true, pleinEcranExige: false, seuilCollage: 30 }))
     expect(result.current.pleinEcranRequis).toBe(false)

@@ -69,6 +69,7 @@ export const LIBELLES_CATEGORIE: Record<string, string> = {
   COLLAGE_EXTERNE: "Collage venu de l'extérieur",
   ECRAN_ETENDU: "Second écran",
   SESSION_MULTIPLE: "Copie ouverte ailleurs",
+  PLEIN_ECRAN_IMPOSSIBLE: "Plein écran impossible",
   SIMILARITE: "Ressemblance avec une autre copie",
 }
 
