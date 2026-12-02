@@ -27,6 +27,7 @@ import {
   Megaphone,
   Timer,
   Copy,
+  ShieldCheck,
 } from "lucide-react"
 import type { StatutEvaluation } from "@/types"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -137,6 +138,12 @@ function ActionsEvaluation({ e, occupe, gestes, className, tactile = false }: {
         <Link to={`/enseignant/supervision/${e.id}`} aria-label={`Supervision : ${e.titre}`} title="Supervision"
           className={bouton}>
           <Eye className={icone} aria-hidden />
+        </Link>
+      )}
+      {a.integrite && (
+        <Link to={`/enseignant/evaluations/${e.id}/integrite`} aria-label={`Intégrité des copies : ${e.titre}`}
+          title="Intégrité des copies" className={bouton}>
+          <ShieldCheck className={icone} aria-hidden />
         </Link>
       )}
       {a.dupliquer && (

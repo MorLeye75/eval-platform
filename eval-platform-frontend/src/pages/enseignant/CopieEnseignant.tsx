@@ -19,6 +19,8 @@ import { lireNoteSaisie, noterReponse } from "@/lib/correctionsIA"
 import { LANGAGES_LABELS } from "@/lib/langages"
 import { cleResultats } from "@/lib/statistiquesEnseignant"
 import { messageErreur } from "@/lib/passation"
+import { cleIntegriteCopie, lireIntegriteCopie } from "@/lib/integrite"
+import { BadgeNiveau, MotifsIntegrite } from "./IndiceIntegrite"
 
 // Copie complète d'un étudiant pour son enseignant : réponses, code, verdicts des cas de test, notes. Avant la
 // publication des résultats, une note déjà posée (QCM, Judge0, IA, à la main) peut être revue avec un motif ; chaque
@@ -71,8 +73,35 @@ export default function CopieEnseignant() {
         </p>
       )}
 
+      <IntegriteDeLaCopie soumissionId={soumissionId} evaluationId={c.evaluationId} />
+
       {c.reponses.map((r) => <Question key={`${r.ordre}-${r.reponseId}`} copie={c} r={r} />)}
     </div>
+  )
+}
+
+/** V2.1 : indice d'intégrité de la copie, avec ses motifs ; replié sur une ligne quand il n'y a rien à signaler. */
+function IntegriteDeLaCopie({ soumissionId, evaluationId }: { soumissionId: number; evaluationId: number }) {
+  const indice = useQuery({ queryKey: cleIntegriteCopie(soumissionId), queryFn: () => lireIntegriteCopie(soumissionId) })
+  if (indice.isError) {
+    return <p role="alert" className="text-sm text-destructive">{messageErreur(indice.error, "Indice d'intégrité indisponible.")}</p>
+  }
+  if (!indice.data) return null
+  if (indice.data.niveau === "RIEN_A_SIGNALER") {
+    return <p className="text-sm text-muted-foreground">Intégrité : rien à signaler (aucune alerte, aucune ressemblance notable).</p>
+  }
+  return (
+    <section aria-label="Intégrité de la copie" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Intégrité de la copie</h2>
+        <BadgeNiveau niveau={indice.data.niveau} />
+        <Link to={`/enseignant/evaluations/${evaluationId}/integrite`} className="ml-auto text-xs font-medium text-primary hover:underline">
+          Toutes les copies de l'évaluation
+        </Link>
+      </div>
+      <MotifsIntegrite indice={indice.data} />
+      <p className="text-xs text-muted-foreground">Un indice pour lire la copie de plus près : aucune sanction n'est automatique.</p>
+    </section>
   )
 }
 

@@ -201,7 +201,7 @@ public class EvaluationService {
     // ---------------------------------------------------------------- accès
 
     /** Évaluation appartenant à l'enseignant : 404 si elle n'existe pas, 403 si elle appartient à un autre. */
-    Evaluation evaluationDeLEnseignant(Long id, Enseignant enseignant) {
+    public Evaluation evaluationDeLEnseignant(Long id, Enseignant enseignant) {
         Evaluation evaluation = evaluationRepository.findById(id)
                 .orElseThrow(() -> new RessourceNonTrouveeException("Évaluation introuvable (ID: " + id + ")"));
         verifierProprietaire(evaluation, enseignant);
@@ -225,7 +225,7 @@ public class EvaluationService {
         return java.time.Duration.between(evaluation.getDateOuverture(), evaluation.getDateFermeture()).toMinutes();
     }
 
-    Enseignant enseignantConnecte(String email) {
+    public Enseignant enseignantConnecte(String email) {
         Utilisateur utilisateur = utilisateurRepository.findByEmail(email)
                 .orElseThrow(() -> new RessourceNonTrouveeException("Profil enseignant introuvable pour le compte : " + email));
         if (!(Hibernate.unproxy(utilisateur) instanceof Enseignant enseignant)) {

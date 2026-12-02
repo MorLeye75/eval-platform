@@ -6,6 +6,7 @@ import { AxiosError, type AxiosResponse } from "axios"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { lireCopie, reviserNote, type CopieEnseignantApi, type ReponseCopieApi } from "@/lib/copiesEnseignant"
 import { noterReponse } from "@/lib/correctionsIA"
+import { lireIntegriteCopie } from "@/lib/integrite"
 import CopieEnseignant from "./CopieEnseignant"
 
 vi.mock("@/lib/copiesEnseignant", async (original) => ({
@@ -20,6 +21,10 @@ vi.mock("@monaco-editor/react", () => ({
     editeur.props = props
     return <pre data-testid="monaco">{props.value}</pre>
   },
+}))
+vi.mock("@/lib/integrite", async (original) => ({
+  ...(await original<typeof import("@/lib/integrite")>()),
+  lireIntegriteCopie: vi.fn(),
 }))
 vi.mock("@/lib/correctionsIA", async (original) => ({
   ...(await original<typeof import("@/lib/correctionsIA")>()),
@@ -67,8 +72,29 @@ function afficher() {
 const question = (enonce: string) => screen.getByRole("article", { name: new RegExp(enonce) })
 
 describe("copie d'un étudiant vue par l'enseignant", () => {
-  beforeEach(() => { vi.mocked(lireCopie).mockResolvedValue(copie()) })
+  beforeEach(() => {
+    vi.mocked(lireCopie).mockResolvedValue(copie())
+    vi.mocked(lireIntegriteCopie).mockResolvedValue({ soumissionId: 5, etudiant: "Fatou Sarr", niveau: "RIEN_A_SIGNALER", points: 0, motifs: [] })
+  })
   afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it("V2.1 — intégrité : une ligne quand il n'y a rien ; sinon le niveau, les motifs et le lien vers toutes les copies", async () => {
+    afficher()
+    expect(await screen.findByText(/Intégrité : rien à signaler/)).toBeTruthy()
+    cleanup()
+
+    vi.mocked(lireIntegriteCopie).mockResolvedValue({
+      soumissionId: 5, etudiant: "Fatou Sarr", niveau: "A_EXAMINER", points: 3,
+      motifs: [{ date: null, categorie: "SIMILARITE", description: "Réponse à la question 2 identique à 88 %.", poids: 3, autreCopie: 9 }],
+    })
+    afficher()
+    const panneau = await screen.findByRole("region", { name: "Intégrité de la copie" })
+    expect(within(panneau).getByText("À examiner")).toBeTruthy()
+    expect(within(panneau).getByText(/identique à 88 %/)).toBeTruthy()
+    expect(within(panneau).getByRole("link", { name: "Ouvrir la copie comparée" }).getAttribute("href")).toBe("/enseignant/copies/9")
+    expect(within(panneau).getByRole("link", { name: "Toutes les copies de l'évaluation" }).getAttribute("href"))
+      .toBe("/enseignant/evaluations/3/integrite")
+  })
 
   it("affiche l'étudiant, la note finale, le code complet et le verdict de chaque cas de test (cas masqués compris)", async () => {
     afficher()

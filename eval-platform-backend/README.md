@@ -184,6 +184,9 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | POST | `/enseignant/evaluations/{id}/corrections-ia/generer` | enseignant (propriétaire) | lance la génération (asynchrone, 202) des propositions IA des questions ouvertes d'une évaluation terminée (DS-08) |
 | GET | `/enseignant/corrections-ia` | enseignant | propositions de l'IA (filtres `evaluationId`, `statut`) et nombre de réponses encore sans proposition (DS-08) |
 | GET | `/enseignant/corrections-ia/mesure` | enseignant | V2.1 : mesure de l'IA sur les propositions décidées (filtre `evaluationId`) : acceptées telles quelles, notes changées, écart moyen, biais, écarts de plus du quart du barème, par question |
+| GET | `/enseignant/evaluations/{id}/similarites` | enseignant (propriétaire) | V2.1 : copies remises qui se ressemblent (code, réponses rédigées, mêmes mauvaises réponses rares aux QCM), les plus fortes d'abord |
+| GET | `/enseignant/evaluations/{id}/integrite` | enseignant (propriétaire) | V2.1 : indice d'intégrité de chaque copie remise (niveau, points, motifs datés et pesés) |
+| GET | `/enseignant/soumissions/{id}/integrite` | enseignant (propriétaire) | V2.1 : indice d'intégrité d'une copie (une copie en cours n'a que ses alertes) |
 | PUT | `/enseignant/corrections-ia/{id}/valider` | enseignant (propriétaire) | retient la note de l'IA, ou `{ note }` ; si c'est la dernière note de la copie, elle passe EVALUE (DS-08) |
 | PUT | `/enseignant/corrections-ia/{id}/rejeter` | enseignant (propriétaire) | rejette ; `{ note }` obligatoire (DS-08) |
 | GET | `/enseignant/corrections-manuelles` | enseignant | réponses ouvertes sans proposition IA et pas encore notées, à noter à la main (filtre `evaluationId`) ; même critère que `enCours` (DS-08) |
@@ -303,6 +306,15 @@ et DS-07 (publication des résultats), dans [`docs/diagrammes-sequence`](../docs
 - **Grille de correction (V2.1)** : facultative, sur les seules questions ouvertes (400 sur un autre type), 5000 caractères
   au plus. Elle part au modèle dans son propre bloc délimité, avec les valeurs de la copie si la question a des paramètres
   (`{{a+b}}`, vérifiés à l'enregistrement comme l'énoncé). Elle n'est jamais servie à l'étudiant.
+- **Comparaison des copies (V2.1)** : sur le serveur, rien ne sort. Code : jetons (noms de variables, nombres et chaînes
+  neutralisés, commentaires et mise en page retirés), empreintes de 5 jetons ; texte : empreintes de 3 mots ; ressemblance
+  = coefficient de Dice, montrée à partir de 0,6 et forte à partir de 0,8. Les passages présents dans plus de la moitié
+  des copies (à partir de 4) sont ignorés, les réponses trop courtes (25 jetons, 12 mots) ne sont pas comparées. QCM :
+  une paire est signalée à partir de 3 mauvaises réponses identiques dont 2 rares (choisies par au plus 20 % des copies,
+  et jamais moins de 2), forte à partir de 3 rares.
+- **Indice d'intégrité (V2.1)** : chaque alerte de l'épreuve compte 1 point (sorties d'onglet au seuil élevé : 2 ;
+  collages : 3 au plus), une ressemblance forte 3, notable 1. 0 point : rien à signaler, 1 ou 2 : à regarder, 3 et plus
+  : à examiner. Chaque motif est daté et pesé ; aucune sanction automatique, aucune note ne change.
 - **Mesure de l'IA (V2.1)** : la note retenue (note actuelle de la réponse, révisions comprises) est comparée à la note
   proposée. Une question dont l'écart moyen dépasse le quart du barème est signalée à l'enseignant, avec le conseil de
   préciser sa grille.

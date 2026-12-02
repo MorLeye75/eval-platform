@@ -102,7 +102,7 @@ describe("actionsDisponibles : ce qui est proposé selon l'état de l'évaluatio
   it("brouillon : modifier, publier, supprimer ; rien d'autre", () => {
     expect(e("BROUILLON")).toEqual({
       modifier: true, supprimer: true, publier: true, depublier: false,
-      supervision: false, statistiques: false, publierResultats: false, tiersTemps: true, dupliquer: true,
+      supervision: false, statistiques: false, publierResultats: false, tiersTemps: true, dupliquer: true, integrite: false,
     })
   })
 
@@ -132,6 +132,18 @@ describe("actionsDisponibles : ce qui est proposé selon l'état de l'évaluatio
     expect(e("TERMINEE", 40, true).publierResultats).toBe(false)
     expect(e("EN_COURS", 40, false).publierResultats).toBe(false)
     expect(e("TERMINEE").statistiques).toBe(true)
+  })
+})
+
+describe("V2.1 — intégrité des copies", () => {
+  it("proposée dès qu'une copie existe, une fois l'épreuve ouverte", () => {
+    const e = (statut: "BROUILLON" | "PUBLIEE" | "EN_COURS" | "TERMINEE", nbCopies: number | null) =>
+      actionsDisponibles({ statut, nbCopies, resultatsPublies: false }).integrite
+    expect(e("EN_COURS", 3)).toBe(true)
+    expect(e("TERMINEE", 40)).toBe(true)
+    expect(e("TERMINEE", 0)).toBe(false)
+    expect(e("PUBLIEE", 0)).toBe(false)
+    expect(e("BROUILLON", 0)).toBe(false)
   })
 })
 

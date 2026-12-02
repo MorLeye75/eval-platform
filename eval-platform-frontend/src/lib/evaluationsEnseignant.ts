@@ -255,6 +255,8 @@ export interface ActionsEvaluation {
   tiersTemps: boolean
   /** Dupliquer en un nouveau brouillon : toujours possible (DS-03). */
   dupliquer: boolean
+  /** V2.1 : intégrité des copies (indice et comparaison), dès qu'une copie existe. */
+  integrite: boolean
 }
 
 export function actionsDisponibles(e: Pick<EvaluationEnseignantApi, "statut" | "nbCopies" | "resultatsPublies">): ActionsEvaluation {
@@ -269,5 +271,6 @@ export function actionsDisponibles(e: Pick<EvaluationEnseignantApi, "statut" | "
     publierResultats: e.statut === "TERMINEE" && !e.resultatsPublies,
     tiersTemps: e.statut !== "TERMINEE",
     dupliquer: true,
+    integrite: (e.statut === "EN_COURS" || e.statut === "TERMINEE") && (e.nbCopies ?? 1) > 0,
   }
 }
