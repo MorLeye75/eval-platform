@@ -37,7 +37,7 @@ export async function toutMarquerLu() {
  */
 export function destination(n: NotificationItem, role: Role | undefined): string | null {
   if (role !== "ETUDIANT") return null
-  if (n.type === "RESULTAT_PUBLIE" && n.soumissionId !== null) return `/etudiant/resultats/${n.soumissionId}`
+  if ((n.type === "RESULTAT_PUBLIE" || n.type === "NOTE_REVISEE") && n.soumissionId !== null) return `/etudiant/resultats/${n.soumissionId}`
   if (n.type === "EVALUATION_OUVERTE" && n.evaluationId !== null) return `/etudiant/evaluations/${n.evaluationId}`
   return null
 }

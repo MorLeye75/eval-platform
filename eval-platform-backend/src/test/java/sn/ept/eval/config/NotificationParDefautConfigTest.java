@@ -29,6 +29,7 @@ class NotificationParDefautConfigTest {
         @Override public void evaluationOuverte(Evaluation evaluation) {}
         @Override public void resultatsPublies(Evaluation evaluation) {}
         @Override public void resultatPublie(Soumission copie) {}
+        @Override public void noteRevisee(Soumission copie, double ancienneNoteFinale, double nouvelleNoteFinale) {}
     }
 
     /** Une classe qui, comme EvaluationStatutService, reçoit le NotificationService par son constructeur. */

@@ -29,13 +29,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Copie vue par son enseignant et révision d'une note avant la publication des résultats.
+ * Copie vue par son enseignant et révision d'une note.
  *
- * <p>Une note déjà posée (QCM, Judge0, IA validée, note manuelle) peut être revue tant que les résultats ne sont pas
- * publiés : le motif est obligatoire et chaque révision est tracée (ancienne note, nouvelle note, motif, auteur, date).
- * Après publication, plus aucune note ne change. La publication (manuelle ou programmée) bascule l'évaluation par une
- * mise à jour conditionnelle : la révision lit l'évaluation sous verrou partagé, donc les deux se sérialisent — une
- * révision commencée avant la publication est publiée avec elle, une révision arrivée après est refusée.
+ * <p>Une note déjà posée (QCM, Judge0, IA validée, note manuelle) peut être revue : le motif est obligatoire et chaque
+ * révision est tracée (ancienne note, nouvelle note, motif, auteur, date). V2 : après la publication des résultats, la
+ * révision reste possible (réclamation, erreur de correction) et l'étudiant est notifié de sa nouvelle note. La
+ * publication (manuelle ou programmée) bascule l'évaluation par une mise à jour conditionnelle : la révision lit
+ * l'évaluation sous verrou partagé, donc les deux se sérialisent — une révision commencée avant la publication est
+ * publiée avec elle, une révision arrivée après est notifiée.
  */
 @Service
 public class CopieEnseignantService {
@@ -49,17 +50,20 @@ public class CopieEnseignantService {
     private final ReponseEtudiantRepository reponseEtudiantRepository;
     private final RevisionNoteRepository revisionNoteRepository;
     private final EntityManager entityManager;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     public CopieEnseignantService(EvaluationService evaluationService, EvaluationRepository evaluationRepository,
                                   SoumissionRepository soumissionRepository, ReponseEtudiantRepository reponseEtudiantRepository,
-                                  RevisionNoteRepository revisionNoteRepository, EntityManager entityManager, Clock clock) {
+                                  RevisionNoteRepository revisionNoteRepository, EntityManager entityManager,
+                                  NotificationService notificationService, Clock clock) {
         this.evaluationService = evaluationService;
         this.evaluationRepository = evaluationRepository;
         this.soumissionRepository = soumissionRepository;
         this.reponseEtudiantRepository = reponseEtudiantRepository;
         this.revisionNoteRepository = revisionNoteRepository;
         this.entityManager = entityManager;
+        this.notificationService = notificationService;
         this.clock = clock;
     }
 
@@ -90,7 +94,7 @@ public class CopieEnseignantService {
         return new CopieEnseignantResponse(copie.getId(), evaluation.getId(), evaluation.getTitre(),
                 etudiant.getPrenom() + " " + etudiant.getNom(), etudiant.getNumEtudiant(), copie.getStatut(),
                 copie.getStatut() == StatutSoumission.EVALUE ? copie.getNoteFinale() : null, arrondi(bareme), publies,
-                !publies && STATUTS_NOTES.contains(copie.getStatut()), copie.getDateRemise(), reponses);
+                STATUTS_NOTES.contains(copie.getStatut()), copie.getDateRemise(), reponses);
     }
 
     private CopieEnseignantResponse.Reponse reponse(Question question, ReponseEtudiant brute,
@@ -160,9 +164,8 @@ public class CopieEnseignantService {
         // publication, qui modifie l'évaluation, attend la fin de cette révision ou la précède entièrement.
         Evaluation evaluation = evaluationRepository.findByIdForShare(evaluationId).orElseThrow();
         entityManager.refresh(evaluation);
-        if (Boolean.TRUE.equals(evaluation.getResultatsPublies())) {
-            throw new CorrectionNonModifiableException("Les résultats sont publiés : les notes de cette évaluation ne sont plus modifiables.");
-        }
+        // V2 : la révision reste possible après la publication (réclamation) ; elle est tracée et l'étudiant prévenu
+        boolean publies = Boolean.TRUE.equals(evaluation.getResultatsPublies());
         Soumission copie = soumissionRepository.findByIdForUpdate(reponse.getSoumission().getId()).orElseThrow();
         entityManager.refresh(copie);
         entityManager.refresh(reponse);
@@ -185,9 +188,14 @@ public class CopieEnseignantService {
         Double noteFinale = null;
         if (copie.getStatut() == StatutSoumission.EVALUE) {
             // Même calcul que la correction : jamais sous 0 (barème négatif des QCM)
+            Double ancienneFinale = copie.getNoteFinale();
             noteFinale = CorrectionService.noteFinale(copie.getReponses());
             copie.setNoteFinale(noteFinale);
             soumissionRepository.save(copie);
+            if (publies && ancienneFinale != null) {
+                // Dans la transaction de la révision : annulée avec elle
+                notificationService.noteRevisee(copie, ancienneFinale, noteFinale);
+            }
         }
         return new RevisionNoteResponse(reponse.getId(), ancienne, note, noteFinale);
     }

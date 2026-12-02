@@ -353,7 +353,7 @@ export interface AlerteAntiTriche {
 }
 
 // ---------- Notifications ----------
-export type TypeNotification = "RESULTAT_PUBLIE" | "EVALUATION_OUVERTE" | "CORRECTION_VALIDEE"
+export type TypeNotification = "RESULTAT_PUBLIE" | "EVALUATION_OUVERTE" | "CORRECTION_VALIDEE" | "NOTE_REVISEE"
 
 /** GET /notifications (DS-15). */
 export interface NotificationItem {

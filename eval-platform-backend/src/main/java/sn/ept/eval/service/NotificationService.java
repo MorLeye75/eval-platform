@@ -21,4 +21,10 @@ public interface NotificationService {
 
     /** Une copie notée après la publication des résultats l'est maintenant : prévenir son étudiant (DS-08). */
     void resultatPublie(Soumission copie);
+
+    /**
+     * V2 : une note de la copie a été revue après la publication des résultats (réclamation, erreur de correction) ;
+     * prévenir son étudiant, avec l'ancienne et la nouvelle note finale.
+     */
+    void noteRevisee(Soumission copie, double ancienneNoteFinale, double nouvelleNoteFinale);
 }

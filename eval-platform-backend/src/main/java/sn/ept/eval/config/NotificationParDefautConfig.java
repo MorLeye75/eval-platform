@@ -45,5 +45,10 @@ public class NotificationParDefautConfig {
         public void resultatPublie(Soumission copie) {
             log.debug("[Notification] résultat publié, copie ID={} (aucune notification : service non implémenté)", copie.getId());
         }
+
+        @Override
+        public void noteRevisee(Soumission copie, double ancienneNoteFinale, double nouvelleNoteFinale) {
+            log.debug("[Notification] note revue, copie ID={} (aucune notification : service non implémenté)", copie.getId());
+        }
     }
 }

@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Bell, CheckCheck, Award, ClipboardList, CheckCircle2 } from "lucide-react"
+import { Bell, CheckCheck, Award, ClipboardList, CheckCircle2, PencilLine } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import {
   CLE_LISTE_NOTIFICATIONS,
@@ -23,6 +23,7 @@ const TYPE_CONFIG: Record<TypeNotification, { icon: React.ElementType; cls: stri
   RESULTAT_PUBLIE:    { icon: Award,         cls: "bg-primary/10 text-primary",                                    label: "Résultat"   },
   EVALUATION_OUVERTE: { icon: ClipboardList, cls: "bg-blue-500/10 text-blue-700 dark:text-blue-400",              label: "Évaluation" },
   CORRECTION_VALIDEE: { icon: CheckCircle2,  cls: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",        label: "Correction" },
+  NOTE_REVISEE:       { icon: PencilLine,    cls: "bg-orange-500/10 text-orange-700 dark:text-orange-400",        label: "Note revue" },
 }
 
 function formatDate(iso: string) {

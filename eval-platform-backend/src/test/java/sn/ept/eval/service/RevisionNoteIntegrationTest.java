@@ -28,6 +28,12 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -35,8 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Copie vue par l'enseignant et révision d'une note avant la publication des résultats, avec historique (ancienne note,
- * nouvelle note, motif, auteur, date). Après publication, plus aucune note ne change.
+ * Copie vue par l'enseignant et révision d'une note, avec historique (ancienne note,
+ * nouvelle note, motif, auteur, date). V2 : après publication, la révision reste possible et l'étudiant est notifié.
  */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:revision-note;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE")
 @AutoConfigureMockMvc
@@ -124,22 +130,35 @@ class RevisionNoteIntegrationTest {
     }
 
     @Test
-    @DisplayName("Résultats publiés : la note n'est plus modifiable (409), la copie l'indique, aucun historique")
-    void apresPublicationLaNoteEstDefinitive() throws Exception {
+    @DisplayName("V2 — Résultats publiés : la note reste révisable avec motif, l'historique la trace et l'étudiant est prévenu")
+    void apresPublicationLaRevisionEstTraceeEtNotifiee() throws Exception {
         Copie c = copie(true, true);
         String prof = bearer("prof@ept.sn", "prof123");
 
         mockMvc.perform(get("/enseignant/soumissions/" + c.copieId() + "/copie").header("Authorization", prof))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultatsPublies").value(true))
-                .andExpect(jsonPath("$.notesModifiables").value(false));
+                .andExpect(jsonPath("$.notesModifiables").value(true));
         mockMvc.perform(put("/enseignant/reponses/" + c.reponseCodeId() + "/revision").header("Authorization", prof)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"note\":4,\"motif\":\"Trop tard\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CORRECTION_NON_MODIFIABLE"));
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"note\":4,\"motif\":\"Réclamation acceptée : sortie juste.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ancienneNote").value(2.0))
+                .andExpect(jsonPath("$.nouvelleNote").value(4.0))
+                .andExpect(jsonPath("$.noteFinale").value(5.5));
 
-        assertThat(noteDe(c.reponseCodeId())).isEqualTo(2.0);
-        assertThat(nbRevisions(c.reponseCodeId())).isZero();
+        assertThat(noteDe(c.reponseCodeId())).isEqualTo(4.0);
+        assertThat(nbRevisions(c.reponseCodeId())).isEqualTo(1);
+        verify(notificationService).noteRevisee(argThat(s -> s.getId().equals(c.copieId())), eq(3.5), eq(5.5));
+    }
+
+    @Test
+    @DisplayName("V2 — Avant publication : la révision ne notifie personne (l'étudiant ne voit pas encore sa note)")
+    void avantPublicationPasDeNotification() throws Exception {
+        Copie c = copie(false, true);
+        mockMvc.perform(put("/enseignant/reponses/" + c.reponseCodeId() + "/revision").header("Authorization", bearer("prof@ept.sn", "prof123"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"note\":4,\"motif\":\"Sortie juste.\"}"))
+                .andExpect(status().isOk());
+        verify(notificationService, never()).noteRevisee(any(), anyDouble(), anyDouble());
     }
 
     @Test

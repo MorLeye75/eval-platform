@@ -79,6 +79,17 @@ describe("notifications branchées sur l'API (DS-15)", () => {
     expect(marquerNotificationLue).toHaveBeenCalledWith(2)
   })
 
+  it("V2 — « note revue » après publication : libellé propre, clic vers les résultats de la copie", async () => {
+    vi.mocked(listerNotifications).mockResolvedValue(page([notif({ id: 5, type: "NOTE_REVISEE",
+      message: "Votre note de « Réseaux » a été revue par l'enseignant : 12 → 14. Le motif figure dans votre copie.", soumissionId: 91 })]))
+    afficher()
+
+    fireEvent.click(await screen.findByText(/a été revue par l'enseignant/))
+
+    expect(screen.getByText("Note revue")).toBeTruthy()
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/etudiant/resultats/91"))
+  })
+
   it("clic sur « évaluation ouverte » : ouverture du détail de l'évaluation", async () => {
     afficher()
 

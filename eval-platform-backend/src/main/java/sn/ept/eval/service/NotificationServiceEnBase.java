@@ -125,6 +125,28 @@ public class NotificationServiceEnBase implements NotificationService {
         log.info("[Notification] Résultat publié pour la copie ID={}", copie.getId());
     }
 
+    /**
+     * V2 : note revue après publication. Une notification par révision (chacune a son motif dans la copie) ; rien si
+     * les résultats ne sont pas publiés, l'étudiant ne connaît alors pas encore sa note.
+     */
+    @Override
+    public void noteRevisee(Soumission copie, double ancienneNoteFinale, double nouvelleNoteFinale) {
+        Evaluation evaluation = copie.getEvaluation();
+        if (copie.getStatut() != StatutSoumission.EVALUE || !Boolean.TRUE.equals(evaluation.getResultatsPublies())) {
+            return;
+        }
+        String message = "Votre note de « " + evaluation.getTitre() + " » a été revue par l'enseignant : "
+                + nombre(ancienneNoteFinale) + " → " + nombre(nouvelleNoteFinale) + ". Le motif figure dans votre copie.";
+        notificationRepository.save(nouvelle(copie.getEtudiant(), TypeNotification.NOTE_REVISEE, message, evaluation, copie,
+                LocalDateTime.now(clock)));
+        log.info("[Notification] Note revue pour la copie ID={}", copie.getId());
+    }
+
+    /** 12.0 → « 12 », 12.5 → « 12,5 ». */
+    static String nombre(double valeur) {
+        return valeur == Math.rint(valeur) ? String.valueOf((long) valeur) : String.valueOf(valeur).replace('.', ',');
+    }
+
     private static String messageResultat(Evaluation evaluation) {
         return "Les résultats de « " + evaluation.getTitre() + " » sont publiés.";
     }

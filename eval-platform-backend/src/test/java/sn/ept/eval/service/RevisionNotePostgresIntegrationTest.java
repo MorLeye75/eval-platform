@@ -12,7 +12,6 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import sn.ept.eval.dto.correction.RevisionNoteRequest;
-import sn.ept.eval.exception.CorrectionNonModifiableException;
 import sn.ept.eval.model.*;
 import sn.ept.eval.model.enums.StatutEvaluation;
 import sn.ept.eval.model.enums.StatutSoumission;
@@ -28,12 +27,11 @@ import java.util.UUID;
 import java.util.concurrent.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Révision d'une note et publication des résultats au même moment, sur un vrai PostgreSQL : la publication attend la
  * fin de la révision (verrou partagé de l'évaluation) et publie la note revue ; une révision arrivée après la
- * publication est refusée. Aucune note ne change donc jamais après la publication. Ignoré si Docker n'est pas disponible.
+ * publication (V2) est acceptée, tracée et notifiée à l'étudiant. Ignoré si Docker n'est pas disponible.
  */
 @SpringBootTest(properties = {
         "spring.flyway.enabled=true",
@@ -59,7 +57,7 @@ class RevisionNotePostgresIntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @Test
-    @DisplayName("Publication pendant une révision : elle attend la fin de la révision et publie la note revue ; une révision après publication est refusée")
+    @DisplayName("Publication pendant une révision : elle attend la fin de la révision et publie la note revue ; une révision après publication est tracée et notifiée (V2)")
     void publicationAttendLaRevision() throws Exception {
         Long[] ids = copieNotee();
         Long evaluationId = ids[0], copieId = ids[1], reponseId = ids[2];
@@ -97,10 +95,13 @@ class RevisionNotePostgresIntegrationTest {
                 .isEqualTo(4.0);
         assertThat(soumissionRepository.findById(copieId).orElseThrow().getNoteFinale()).isEqualTo(4.0);
 
-        assertThatThrownBy(() -> copieEnseignantService.reviser(reponseId, new RevisionNoteRequest(3.0, "Après publication"), "prof@ept.sn"))
-                .isInstanceOf(CorrectionNonModifiableException.class);
+        // V2 : après publication, la révision reste possible (réclamation), tracée, et l'étudiant en est notifié
+        copieEnseignantService.reviser(reponseId, new RevisionNoteRequest(3.0, "Après publication"), "prof@ept.sn");
+        assertThat(soumissionRepository.findById(copieId).orElseThrow().getNoteFinale()).isEqualTo(3.0);
         assertThat(jdbcTemplate.queryForObject("select count(*) from revisions_note where reponse_id = ?", Integer.class, reponseId))
-                .isEqualTo(1);
+                .isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from notifications where soumission_id = ? and type = 'NOTE_REVISEE'",
+                Integer.class, copieId)).isEqualTo(1);
     }
 
     /** Évaluation terminée depuis 1 h (marge écoulée), résultats non publiés, une copie EVALUE : code noté 2/4 par Judge0. */

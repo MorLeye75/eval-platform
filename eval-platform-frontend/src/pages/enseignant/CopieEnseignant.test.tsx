@@ -129,10 +129,17 @@ describe("copie d'un étudiant vue par l'enseignant", () => {
     expect(within(historique).getByText(/Moussa Ndiaye/)).toBeTruthy()
   })
 
-  it("résultats publiés : plus aucun bouton de révision, et la raison est dite", async () => {
-    vi.mocked(lireCopie).mockResolvedValue(copie({ resultatsPublies: true, notesModifiables: false }))
+  it("V2 — résultats publiés : la révision reste possible, et l'enseignant sait que l'étudiant sera prévenu", async () => {
+    vi.mocked(lireCopie).mockResolvedValue(copie({ resultatsPublies: true, notesModifiables: true }))
     afficher()
-    expect(await screen.findByText(/Les résultats sont publiés : les notes ne sont plus modifiables/)).toBeTruthy()
+    expect(await screen.findByText(/Les résultats sont publiés : une note revue est notifiée à l'étudiant/)).toBeTruthy()
+    expect(screen.getAllByRole("button", { name: /Réviser la note/ }).length).toBeGreaterThan(0)
+  })
+
+  it("copie pas encore corrigée : aucun bouton de révision", async () => {
+    vi.mocked(lireCopie).mockResolvedValue(copie({ notesModifiables: false }))
+    afficher()
+    await screen.findByRole("article", { name: /Afficher l'entrée/ })
     expect(screen.queryByRole("button", { name: /Réviser la note/ })).toBeNull()
   })
 

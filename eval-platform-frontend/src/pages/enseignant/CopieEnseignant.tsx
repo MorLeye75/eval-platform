@@ -62,7 +62,7 @@ export default function CopieEnseignant() {
       {c.resultatsPublies ? (
         <p className="flex items-center gap-2 rounded-xl bg-muted px-4 py-2.5 text-sm">
           <Lock className="size-4 shrink-0" aria-hidden />
-          Les résultats sont publiés : les notes ne sont plus modifiables.
+          Les résultats sont publiés : une note revue est notifiée à l'étudiant, avec son motif et l'historique conservé.
         </p>
       ) : c.notesModifiables && (
         <p className="rounded-xl bg-primary/5 px-4 py-2.5 text-sm">
