@@ -8,6 +8,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { api } from "@/lib/axios"
 import type { Performances, ResultatQuestion, ResultatsCopie } from "@/types"
 import ResultatsDetail from "./ResultatsDetail"
+
+// V2.1 : les réclamations ont leur propre test (pages/reclamations.test.tsx) ; ici, aucune n'est déposée
+vi.mock("@/lib/reclamations", async (original) => ({
+  ...(await original<typeof import("@/lib/reclamations")>()),
+  mesReclamations: vi.fn().mockResolvedValue([]),
+}))
 import TableauBordPerformance from "./TableauBordPerformance"
 
 beforeAll(() => {

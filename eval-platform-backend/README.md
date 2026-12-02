@@ -146,6 +146,7 @@ Si le schéma et les entités divergent, l'application ne démarre pas et Hibern
 | `V21__anti_triche_v2.sql` | V2 : type des alertes, session de passation unique, plein écran exigé |
 | `V22__sujets_personnalises.sql` | V2 : mélange des questions et des choix, tirage, paramètres des questions, graine du sujet de chaque copie |
 | `V23__grille_correction.sql` | V2.1 : grille de correction des questions ouvertes, transmise au modèle d'IA |
+| `V24__reclamations.sql` | V2.1 : réclamations des étudiants, date de publication des résultats, notifications RECLAMATION_DEPOSEE et RECLAMATION_TRAITEE |
 
 ## API
 
@@ -184,6 +185,11 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | POST | `/enseignant/evaluations/{id}/corrections-ia/generer` | enseignant (propriétaire) | lance la génération (asynchrone, 202) des propositions IA des questions ouvertes d'une évaluation terminée (DS-08) |
 | GET | `/enseignant/corrections-ia` | enseignant | propositions de l'IA (filtres `evaluationId`, `statut`) et nombre de réponses encore sans proposition (DS-08) |
 | GET | `/enseignant/corrections-ia/mesure` | enseignant | V2.1 : mesure de l'IA sur les propositions décidées (filtre `evaluationId`) : acceptées telles quelles, notes changées, écart moyen, biais, écarts de plus du quart du barème, par question |
+| POST | `/etudiant/reclamations` | étudiant | V2.1 : `{ soumissionId, questionId, motif }` (10 à 2000 caractères) ; résultats publiés, dans le délai (`RECLAMATION_DELAI_JOURS`, 7 jours par défaut), une seule par question ; 409 `RECLAMATION_IMPOSSIBLE` sinon ; l'enseignant est notifié |
+| GET | `/etudiant/reclamations?soumissionId=` | étudiant | V2.1 : réclamations de sa copie, avec leur état et la réponse de l'enseignant |
+| GET | `/enseignant/reclamations` | enseignant | V2.1 : réclamations reçues (filtres `evaluationId`, `statut`) |
+| PUT | `/enseignant/reclamations/{id}/accepter` | enseignant (propriétaire) | V2.1 : `{ note, reponse? }` : la note est revue comme une révision (trace, note finale, NOTE_REVISEE) |
+| PUT | `/enseignant/reclamations/{id}/rejeter` | enseignant (propriétaire) | V2.1 : `{ reponse }` obligatoire ; la note est maintenue, l'étudiant reçoit RECLAMATION_TRAITEE |
 | GET | `/enseignant/evaluations/{id}/similarites` | enseignant (propriétaire) | V2.1 : copies remises qui se ressemblent (code, réponses rédigées, mêmes mauvaises réponses rares aux QCM), les plus fortes d'abord |
 | GET | `/enseignant/evaluations/{id}/integrite` | enseignant (propriétaire) | V2.1 : indice d'intégrité de chaque copie remise (niveau, points, motifs datés et pesés) |
 | GET | `/enseignant/soumissions/{id}/integrite` | enseignant (propriétaire) | V2.1 : indice d'intégrité d'une copie (une copie en cours n'a que ses alertes) |

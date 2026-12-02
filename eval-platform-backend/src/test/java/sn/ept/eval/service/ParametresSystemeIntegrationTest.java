@@ -44,7 +44,7 @@ class ParametresSystemeIntegrationTest {
         assertThat(echecs.get("max")).isEqualTo(20);
         for (String libelle : List.of("Marge de tolérance après la fermeture", "Seuil de réussite", "Durée du blocage",
                 "Fenêtre de comptage des échecs", "Copies notées avant d'afficher la moyenne de la promotion",
-                "Collage signalé à partir de")) {
+                "Collage signalé à partir de", "Délai pour réclamer après la publication")) {
             assertThat(parametre(corps, libelle).get("modifiable")).as(libelle).isEqualTo(true);
         }
         // Ce qui relève du déploiement (secrets, fournisseur d'IA, durée de session) reste en lecture seule

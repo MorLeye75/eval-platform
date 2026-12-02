@@ -44,6 +44,7 @@ public class ConfigurationSystemeService {
                         new Parametre("Notes des statistiques", "ramenées sur 20 (note / barème × 20)", CODE),
                         modifiable(ParametreModifiable.SEUIL_REUSSITE_SUR_20),
                         modifiable(ParametreModifiable.COPIES_MIN_MOYENNE_PROMO),
+                        modifiable(ParametreModifiable.RECLAMATION_DELAI_JOURS),
                         new Parametre("Évaluations comparables à la fois",
                                 ComparaisonEvaluationsService.MIN + " à " + ComparaisonEvaluationsService.MAX, CODE))),
                 new Section("Sécurité des comptes", List.of(

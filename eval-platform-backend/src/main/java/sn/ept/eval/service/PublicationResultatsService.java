@@ -88,6 +88,8 @@ public class PublicationResultatsService {
         // Relue : l'entité chargée avant la mise à jour est périmée (clearAutomatically)
         Evaluation publiee = evaluationRepository.findById(evaluationId).orElseThrow();
         publiee.setPublicationResultatsPrevueLe(null);
+        // V2.1 : point de départ du délai de réclamation
+        publiee.setResultatsPubliesLe(tempsEpreuveService.maintenant());
         evaluationRepository.save(publiee);
         notificationService.resultatsPublies(publiee);
 

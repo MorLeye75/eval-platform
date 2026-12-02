@@ -360,6 +360,8 @@ export interface AlerteAntiTriche {
 
 // ---------- Notifications ----------
 export type TypeNotification = "RESULTAT_PUBLIE" | "EVALUATION_OUVERTE" | "CORRECTION_VALIDEE" | "NOTE_REVISEE"
+  // V2.1 : réclamation déposée (enseignant), réclamation rejetée (étudiant)
+  | "RECLAMATION_DEPOSEE" | "RECLAMATION_TRAITEE"
 
 /** GET /notifications (DS-15). */
 export interface NotificationItem {

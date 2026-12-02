@@ -42,6 +42,7 @@ const PublicationResultats = lazy(() => import("@/pages/enseignant/PublicationRe
 const ExportResultats = lazy(() => import("@/pages/enseignant/ExportResultats"))
 const CopieEnseignant = lazy(() => import("@/pages/enseignant/CopieEnseignant"))
 const IntegriteCopies = lazy(() => import("@/pages/enseignant/IntegriteCopies"))
+const ReclamationsEnseignant = lazy(() => import("@/pages/enseignant/ReclamationsEnseignant"))
 
 // Partagé
 const NotificationsPage = lazy(() => import("@/pages/NotificationsPage"))
@@ -137,6 +138,7 @@ export function AppRouter() {
             <Route path="evaluations/:id/integrite" element={<IntegriteCopies />} />
             <Route path="supervision/:id?" element={<SupervisionTempsReel />} />
             <Route path="validation-ia" element={<ValidationIA />} />
+            <Route path="reclamations" element={<ReclamationsEnseignant />} />
             <Route path="statistiques/:id?" element={<StatistiquesEvaluation />} />
             <Route path="comparaison" element={<ComparaisonEvaluations />} />
             <Route path="publication" element={<PublicationResultats />} />

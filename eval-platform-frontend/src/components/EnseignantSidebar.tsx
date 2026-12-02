@@ -10,6 +10,7 @@ import {
   FileOutput,
   GraduationCap,
   LogOut,
+  MessageSquareWarning,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import {
@@ -31,6 +32,7 @@ const menuItems = [
   { title: "Mes évaluations",     url: "/enseignant/evaluations",      icon: ClipboardList          },
   { title: "Supervision live",    url: "/enseignant/supervision",      icon: Eye                    },
   { title: "Validation IA",       url: "/enseignant/validation-ia",    icon: CheckCircle2           },
+  { title: "Réclamations",        url: "/enseignant/reclamations",     icon: MessageSquareWarning   },
   { title: "Statistiques",        url: "/enseignant/statistiques",     icon: BarChart3              },
   { title: "Comparer",           url: "/enseignant/comparaison",      icon: Scale                  },
   { title: "Publication résultats", url: "/enseignant/publication",    icon: Users                  },

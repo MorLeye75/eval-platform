@@ -1,6 +1,7 @@
 package sn.ept.eval.service;
 
 import sn.ept.eval.model.Evaluation;
+import sn.ept.eval.model.Reclamation;
 import sn.ept.eval.model.Soumission;
 
 /**
@@ -27,4 +28,10 @@ public interface NotificationService {
      * prévenir son étudiant, avec l'ancienne et la nouvelle note finale.
      */
     void noteRevisee(Soumission copie, double ancienneNoteFinale, double nouvelleNoteFinale);
+
+    /** V2.1 : un étudiant vient de déposer une réclamation ; prévenir l'enseignant de l'évaluation. */
+    default void reclamationDeposee(Reclamation reclamation) {}
+
+    /** V2.1 : la réclamation est rejetée, la note est maintenue ; prévenir l'étudiant (réponse lisible dans sa copie). */
+    default void reclamationRejetee(Reclamation reclamation) {}
 }

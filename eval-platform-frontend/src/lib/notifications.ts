@@ -36,8 +36,12 @@ export async function toutMarquerLu() {
  * de sa copie (DS-13) ou le détail de l'évaluation. Les écrans enseignant et admin sont branchés par Aminou.
  */
 export function destination(n: NotificationItem, role: Role | undefined): string | null {
+  // V2.1 : une réclamation déposée mène l'enseignant à ses réclamations
+  if (role === "ENSEIGNANT" && n.type === "RECLAMATION_DEPOSEE") return "/enseignant/reclamations"
   if (role !== "ETUDIANT") return null
-  if ((n.type === "RESULTAT_PUBLIE" || n.type === "NOTE_REVISEE") && n.soumissionId !== null) return `/etudiant/resultats/${n.soumissionId}`
+  if ((n.type === "RESULTAT_PUBLIE" || n.type === "NOTE_REVISEE" || n.type === "RECLAMATION_TRAITEE") && n.soumissionId !== null) {
+    return `/etudiant/resultats/${n.soumissionId}`
+  }
   if (n.type === "EVALUATION_OUVERTE" && n.evaluationId !== null) return `/etudiant/evaluations/${n.evaluationId}`
   return null
 }

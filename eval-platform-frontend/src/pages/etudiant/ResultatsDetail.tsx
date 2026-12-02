@@ -17,6 +17,8 @@ import {
   ListChecks,
 } from "lucide-react"
 import { messageErreur } from "@/lib/passation"
+import { cleMesReclamations, mesReclamations, type ReclamationApi } from "@/lib/reclamations"
+import ReclamationQuestion from "./ReclamationQuestion"
 import { LANGAGES_LABELS } from "@/lib/langages"
 import {
   cleResultats,
@@ -118,7 +120,18 @@ function CasTestLigne({ cas, numero }: { cas: CasTestResultat; numero: number })
   )
 }
 
-function QuestionResultat({ q, index, corrigeVisible }: { q: ResultatQuestion; index: number; corrigeVisible: boolean }) {
+/** V2.1 : de quoi réclamer sur une question notée (copie et réclamations déjà déposées). */
+interface ContexteReclamation {
+  soumissionId: number
+  parQuestion: Map<number, ReclamationApi>
+}
+
+function QuestionResultat({ q, index, corrigeVisible, reclamations }: {
+  q: ResultatQuestion
+  index: number
+  corrigeVisible: boolean
+  reclamations?: ContexteReclamation
+}) {
   // QCM avant le corrigé : le serveur ne donne pas les points (ils révéleraient les bonnes réponses)
   const pointsMasques = !corrigeVisible && (q.type === "QCM" || q.type === "QUIZ_CHRONOMETREE")
   const points = q.noteObtenue ?? 0
@@ -179,6 +192,11 @@ function QuestionResultat({ q, index, corrigeVisible }: { q: ResultatQuestion; i
             <span>{q.commentaire}</span>
           </div>
         )}
+
+        {reclamations && q.noteObtenue !== null && (
+          <ReclamationQuestion soumissionId={reclamations.soumissionId} questionId={q.questionId} numero={index + 1}
+                               reclamation={reclamations.parQuestion.get(q.questionId)} />
+        )}
       </CardContent>
     </Card>
   )
@@ -228,6 +246,14 @@ function EnAttente({ r }: { r: ResultatsCopie }) {
 }
 
 function Publies({ r }: { r: ResultatsCopie }) {
+  // V2.1 : réclamations déjà déposées sur cette copie (une par question au plus)
+  const reclamations = useQuery({
+    queryKey: cleMesReclamations(r.soumissionId),
+    queryFn: () => mesReclamations(r.soumissionId),
+  })
+  const contexte: ContexteReclamation | undefined = reclamations.data
+    ? { soumissionId: r.soumissionId, parQuestion: new Map(reclamations.data.map((x) => [x.questionId, x])) }
+    : undefined
   const note = r.noteFinale ?? 0
   const total = r.totalPoints ?? 0
   const pourcentage = total > 0 ? (note / total) * 100 : 0
@@ -292,7 +318,7 @@ function Publies({ r }: { r: ResultatsCopie }) {
       <div className="flex flex-col gap-4">
         <h2 className="text-lg font-bold">Détail des réponses</h2>
         {r.questions.map((q, index) => (
-          <QuestionResultat key={q.questionId} q={q} index={index} corrigeVisible={r.corrigeVisible} />
+          <QuestionResultat key={q.questionId} q={q} index={index} corrigeVisible={r.corrigeVisible} reclamations={contexte} />
         ))}
       </div>
     </>

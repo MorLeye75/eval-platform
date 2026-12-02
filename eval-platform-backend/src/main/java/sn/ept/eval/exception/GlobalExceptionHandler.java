@@ -85,6 +85,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** V2.1 — 409 : réclamation impossible (résultats non publiés, délai dépassé, doublon, déjà traitée). */
+    @ExceptionHandler(ReclamationImpossibleException.class)
+    public ProblemDetail handleReclamationImpossible(ReclamationImpossibleException ex, HttpServletRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Réclamation impossible");
+        problem.setType(URI.create(ERROR_BASE_URL + "reclamation-impossible"));
+        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setProperty("code", "RECLAMATION_IMPOSSIBLE");
+        problem.setProperty("timestamp", LocalDateTime.now(clock));
+        return problem;
+    }
+
     /** 409 : la copie ou la proposition n'est plus dans un état où l'enseignant peut la noter (DS-08). */
     @ExceptionHandler(CorrectionNonModifiableException.class)
     public ProblemDetail handleCorrectionNonModifiable(CorrectionNonModifiableException ex, HttpServletRequest request) {

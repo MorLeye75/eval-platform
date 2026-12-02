@@ -61,6 +61,9 @@ public class Evaluation extends AuditableEntity {
     /** Date de publication automatique des résultats choisie par l'enseignant (DS-07) ; null = rien de programmé. */
     private java.time.LocalDateTime publicationResultatsPrevueLe;
 
+    /** V2.1 : moment de la publication des résultats ; le délai de réclamation part de lui. */
+    private java.time.LocalDateTime resultatsPubliesLe;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "enseignant_id", nullable = false)
     private Enseignant enseignant;
@@ -140,6 +143,8 @@ public class Evaluation extends AuditableEntity {
     public void setResultatsPublies(Boolean resultatsPublies) { this.resultatsPublies = resultatsPublies; }
 
     public java.time.LocalDateTime getPublicationResultatsPrevueLe() { return publicationResultatsPrevueLe; }
+    public java.time.LocalDateTime getResultatsPubliesLe() { return resultatsPubliesLe; }
+    public void setResultatsPubliesLe(java.time.LocalDateTime resultatsPubliesLe) { this.resultatsPubliesLe = resultatsPubliesLe; }
     public void setPublicationResultatsPrevueLe(java.time.LocalDateTime publicationResultatsPrevueLe) { this.publicationResultatsPrevueLe = publicationResultatsPrevueLe; }
 
     public Enseignant getEnseignant() { return enseignant; }
