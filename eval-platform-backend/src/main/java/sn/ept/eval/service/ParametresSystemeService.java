@@ -70,7 +70,8 @@ public class ParametresSystemeService implements Reglages {
     @Override
     public int valeur(ParametreModifiable parametre) {
         Integer choisie = valeursChoisies().get(parametre.name());
-        return choisie != null ? choisie : defaut(parametre);
+        // Revue : une valeur enregistrée avant un resserrement des bornes est ramenée dans les bornes actuelles
+        return choisie != null ? Math.max(parametre.min(), Math.min(parametre.max(), choisie)) : defaut(parametre);
     }
 
     /** True si un administrateur a choisi la valeur (source ADMIN). */

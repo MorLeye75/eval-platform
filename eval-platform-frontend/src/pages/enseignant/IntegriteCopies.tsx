@@ -21,8 +21,12 @@ import { BadgeNiveau, MotifsIntegrite, RegleIndice } from "./IndiceIntegrite"
 
 export default function IntegriteCopies() {
   const evaluationId = Number(useParams().id)
-  const integrite = useQuery({ queryKey: cleIntegrite(evaluationId), queryFn: () => lireIntegrite(evaluationId) })
-  const similarites = useQuery({ queryKey: cleSimilarites(evaluationId), queryFn: () => lireSimilarites(evaluationId) })
+  // Revue : une adresse sans identifiant valide n'interroge pas le serveur
+  const idValide = Number.isInteger(evaluationId) && evaluationId > 0
+  const integrite = useQuery({ queryKey: cleIntegrite(evaluationId), queryFn: () => lireIntegrite(evaluationId), enabled: idValide })
+  const similarites = useQuery({ queryKey: cleSimilarites(evaluationId), queryFn: () => lireSimilarites(evaluationId), enabled: idValide })
+
+  if (!idValide) return <p role="alert" className="text-sm text-destructive">Adresse d'évaluation invalide.</p>
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">

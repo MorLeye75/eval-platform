@@ -11,7 +11,8 @@ public enum ParametreModifiable {
     MARGE_TOLERANCE_MINUTES("Passation", "Marge de tolérance après la fermeture", "min", 0, 10, null, 2),
     COLLAGE_SIGNALE_CARACTERES("Anti-triche", "Collage signalé à partir de", "caractères", 5, 2000, null, 30),
     SEUIL_REUSSITE_SUR_20("Notation", "Seuil de réussite", "/ 20", 0, 20, null, 10),
-    COPIES_MIN_MOYENNE_PROMO("Notation", "Copies notées avant d'afficher la moyenne de la promotion", "copies", 1, 100, null, 5),
+    // Revue : au moins 3 copies, sinon la moyenne de la promotion révèle la note d'un camarade (anonymat)
+    COPIES_MIN_MOYENNE_PROMO("Notation", "Copies notées avant d'afficher la moyenne de la promotion", "copies", 3, 100, null, 5),
     /** V2.1 : délai pendant lequel un étudiant peut réclamer sur une question, à compter de la publication des résultats. */
     RECLAMATION_DELAI_JOURS("Notation", "Délai pour réclamer après la publication", "jours", 1, 60, null, 7),
     CONNEXION_MAX_ECHECS("Sécurité des comptes", "Échecs de connexion avant blocage", "", 3, 20, "securite.login.max-echecs", 5),

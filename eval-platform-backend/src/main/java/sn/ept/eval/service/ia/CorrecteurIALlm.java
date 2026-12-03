@@ -41,6 +41,8 @@ public class CorrecteurIALlm implements CorrecteurIA {
 
     static final int ENONCE_MAX = 2_000;
     static final int GRILLE_MAX = 3_000;
+    /** Lecture du JSON renvoyé par le modèle : un seul lecteur, sûr entre plusieurs fils d'exécution. */
+    private static final ObjectMapper LECTEUR_JSON = new ObjectMapper();
     static final int REPONSE_MAX = 6_000;
     static final int JUSTIFICATION_MAX = 1_500;
     /** Appels simultanés au fournisseur : les offres gratuites limitent les requêtes et les jetons par minute. */
@@ -190,10 +192,18 @@ public class CorrecteurIALlm implements CorrecteurIA {
         return texte.length() <= max ? texte : texte.substring(0, max) + " […]";
     }
 
-    /** Une réponse ne doit pas pouvoir « fermer » son bloc et écrire hors de la zone de données. */
+    /**
+     * Un texte ne doit pas pouvoir imiter un délimiteur (fermer son bloc, en ouvrir un autre) et écrire hors de la zone
+     * de données. Revue : tout triple chevron est neutralisé, ouvrant ou fermant, quelle que soit la casse du mot.
+     */
     private static String delimiteurNeutralise(String texte) {
-        return texte.replace("ENONCE>>>", "ENONCE> > >").replace("REPONSE>>>", "REPONSE> > >")
-                .replace("GRILLE>>>", "GRILLE> > >").replace("<<<GRILLE", "< < <GRILLE");
+        return texte.replace("<<<", "< < <").replace(">>>", "> > >");
+    }
+
+    /** Revue : le client HTTP est fermé avec l'application (connexions et fils d'exécution libérés). */
+    @jakarta.annotation.PreDestroy
+    public void fermer() {
+        client.close();
     }
 
     private HttpResponse<String> envoyer(String corps) throws IOException, InterruptedException {
@@ -246,7 +256,7 @@ public class CorrecteurIALlm implements CorrecteurIA {
         if (debut < 0 || fin < debut) {
             throw new IOException("pas d'objet JSON dans la réponse du modèle");
         }
-        JsonNode noeud = new ObjectMapper().readTree(texte.substring(debut, fin + 1));
+        JsonNode noeud = LECTEUR_JSON.readTree(texte.substring(debut, fin + 1));
         JsonNode note = noeud.get("note");
         double valeur;
         if (note != null && note.isNumber()) {

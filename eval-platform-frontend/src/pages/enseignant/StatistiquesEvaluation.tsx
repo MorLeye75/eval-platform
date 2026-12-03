@@ -136,12 +136,12 @@ export default function StatistiquesEvaluation() {
       </div>
 
       {/* Notes par étudiant : chaque copie remise s'ouvre ici, même avant la fermeture (code en repli manuel à noter,
-          relecture, révision avant publication) */}
+          relecture, révision avant comme après la publication) */}
       <Card className="rounded-2xl border-border/60 shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle role="heading" aria-level={2} className="text-base font-bold">Notes par étudiant</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Ouvrez une copie pour la relire, noter ce qui attend une note, ou revoir une note avant la publication.
+            Ouvrez une copie pour la relire, noter ce qui attend une note, ou revoir une note, même après la publication.
           </p>
         </CardHeader>
         <CardContent>

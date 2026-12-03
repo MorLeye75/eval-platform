@@ -45,6 +45,21 @@ Une sauvegarde gardée sur le même disque ne protège ni d'une panne ni d'un vo
 (destination `rsync` en SSH, par exemple un NAS de l'école) et autoriser la clé SSH de `eval-sauvegarde` sur la
 destination. La destination garde sa propre rotation.
 
+**La copie hors du serveur est toujours chiffrée** (AES-256, clé dérivée par PBKDF2) avec la phrase secrète du fichier
+`SAUVEGARDE_CLE` (chmod 600) : copies et notes ne quittent jamais le serveur en clair. Sans ce fichier, ou s'il est
+lisible par d'autres, la sauvegarde refuse de démarrer. Garder aussi la phrase secrète hors du serveur (coffre de
+l'école) : sans elle, la copie distante est illisible. Pour restaurer depuis la copie distante :
+
+```bash
+sha256sum --check eval_platform_db-AAAAMMJJ-HHMMSS.dump.enc.sha256
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/etc/eval-platform/sauvegarde.cle -in eval_platform_db-AAAAMMJJ-HHMMSS.dump.enc -out eval_platform_db-AAAAMMJJ-HHMMSS.dump
+sha256sum eval_platform_db-AAAAMMJJ-HHMMSS.dump > eval_platform_db-AAAAMMJJ-HHMMSS.dump.sha256
+./tester-restauration.sh eval_platform_db-AAAAMMJJ-HHMMSS.dump   # empreinte obligatoire : refusée sans elle
+```
+
+Essayé dans un PostgreSQL 16 jetable : refus sans clé ou avec une clé lisible par tous, aucun fichier en clair à
+destination, copie déchiffrée identique à la sauvegarde locale, restauration refusée sans empreinte.
+
 ## Avant une mise à jour
 
 ```bash

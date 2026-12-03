@@ -148,6 +148,7 @@ Si le schéma et les entités divergent, l'application ne démarre pas et Hibern
 | `V23__grille_correction.sql` | V2.1 : grille de correction des questions ouvertes, transmise au modèle d'IA |
 | `V24__reclamations.sql` | V2.1 : réclamations des étudiants, date de publication des résultats, notifications RECLAMATION_DEPOSEE et RECLAMATION_TRAITEE |
 | `V25__alerte_plein_ecran_impossible.sql` | Revue V2.1 : alerte PLEIN_ECRAN_IMPOSSIBLE (plein écran exigé mais impossible sur l'appareil) |
+| `V26__index_revue.sql` | Revue V2.1 : index des réclamations par état et des clés étrangères vers les comptes (V18, V20, V24) |
 
 ## API
 

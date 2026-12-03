@@ -152,6 +152,22 @@ class SujetTest {
         assertThat(ids(Sujet.questionsDeLaCopie(ancienne, questions))).containsExactly(1L, 2L, 3L, 4L);
     }
 
+    @Test
+    @DisplayName("Revue : un tirage qui divise par zéro dans l'énoncé ou la grille est refait ; l'étudiant ne voit jamais un {{gabarit}} brut")
+    void tirageSansDivisionParZero() {
+        Evaluation e = evaluation(false, false, null);
+        QuestionOuverte q = ouverte(7L, "Calculez {{a/(b-2)}}.");
+        q.setParametres("a=1..9; b=1..3");
+        q.setGrilleCorrection("Résultat : {{a/(b-2)}}");
+        q.setEvaluation(e);
+        for (long graine = 1; graine <= 200; graine++) {
+            Soumission copie = copie(e, graine);
+            assertThat(Sujet.valeurs(copie, q).get("b")).as("graine " + graine).isNotEqualTo(2L);
+            assertThat(Sujet.enonce(copie, q)).as("graine " + graine).doesNotContain("{{");
+            assertThat(Sujet.grille(copie, q)).as("graine " + graine).doesNotContain("{{");
+        }
+    }
+
     // ------------------------------------------------------------------ outils
 
     private static Evaluation evaluation(boolean melangerQuestions, boolean melangerChoix, Integer tirees) {

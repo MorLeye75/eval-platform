@@ -88,11 +88,14 @@ export function pourcent(valeur: number | null) {
 
 // ---------------------------------------------------------------- configuration en vigueur (DS-18, section D)
 
+export type SourceParametre = "CODE" | "DEPLOIEMENT" | "ADMIN"
+
 /** Un paramètre modifiable (V2) a une clé, sa valeur brute et ses bornes ; les autres ont ces champs à null. */
 export interface ParametreApi {
   libelle: string
   valeur: string
-  source: "CODE" | "DEPLOIEMENT" | "ADMIN" | string
+  /** Revue : les trois seules sources que le serveur envoie (le « | string » rendait l'union inutile). */
+  source: SourceParametre
   modifiable?: boolean
   cle?: string | null
   nombre?: number | null

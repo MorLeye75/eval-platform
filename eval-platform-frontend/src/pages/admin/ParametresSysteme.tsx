@@ -13,6 +13,7 @@ import {
   historiqueParametres,
   modifierParametre,
   type ParametreApi,
+  type SourceParametre,
 } from "@/lib/adminVue"
 import { messageErreur } from "@/lib/passation"
 
@@ -22,7 +23,7 @@ import { messageErreur } from "@/lib/passation"
 // fournisseur d'IA, Judge0, durée des sessions) relève du déploiement. Aucun secret n'est exposé par l'API.
 // ============================================================
 
-const LIBELLE_SOURCE: Record<string, string> = {
+const LIBELLE_SOURCE: Record<SourceParametre, string> = {
   CODE: "Fixé dans le code",
   DEPLOIEMENT: "Configuration du déploiement",
   ADMIN: "Choisi par un administrateur",
@@ -81,7 +82,7 @@ function LigneParametre({ p }: { p: ParametreApi }) {
       <dd className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold">{p.valeur}</span>
         <span className="flex items-center gap-2">
-          <Badge variant="outline" className="rounded-full text-[11px] font-medium">{LIBELLE_SOURCE[p.source] ?? p.source}</Badge>
+          <Badge variant="outline" className="rounded-full text-[11px] font-medium">{LIBELLE_SOURCE[p.source]}</Badge>
           {p.modifiable && p.cle && !edition && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setEdition(true)} aria-label={`Modifier « ${p.libelle} »`}>
               <Pencil className="size-3.5" aria-hidden /> Modifier

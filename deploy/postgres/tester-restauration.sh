@@ -17,10 +17,12 @@ if [[ -z "$fichier" || ! -f "$fichier" ]]; then
   exit 1
 fi
 
-# Empreinte : le fichier n'a pas été abîmé depuis la sauvegarde
-if [[ -f "$fichier.sha256" ]]; then
-  ( cd "$(dirname "$fichier")" && sha256sum --check --quiet "$(basename "$fichier").sha256" )
+# Empreinte obligatoire (revue) : sans elle, rien ne prouve que le fichier n'a pas été abîmé depuis la sauvegarde
+if [[ ! -f "$fichier.sha256" ]]; then
+  echo "ÉCHEC : empreinte $fichier.sha256 absente, la sauvegarde n'est pas vérifiable" >&2
+  exit 1
 fi
+( cd "$(dirname "$fichier")" && sha256sum --check --quiet "$(basename "$fichier").sha256" )
 
 nettoyer() { dropdb --if-exists "$ESSAI" > /dev/null 2>&1 || true; }
 trap nettoyer EXIT

@@ -79,9 +79,26 @@ public final class Sujet {
         Map<String, Long> valeurs = Map.of();
         for (int essai = 0; essai < ESSAIS_VALEURS; essai++) {
             valeurs = tirer(parametres, hasard(graine, 4, identifiant(question), essai));
+            // Revue : tirage refait s'il rend un texte incalculable (division par zéro) : sinon l'étudiant lirait le
+            // gabarit brut ; pour un QCM, aussi si deux choix se confondent
+            if (!calculable(reelle, valeurs)) continue;
             if (!(reelle instanceof QuestionQCM qcm) || choixDistincts(qcm, valeurs)) return valeurs;
         }
         return valeurs;
+    }
+
+    /** Énoncé, grille de correction et choix se calculent tous avec ces valeurs. */
+    private static boolean calculable(Object question, Map<String, Long> valeurs) {
+        List<String> textes = new ArrayList<>();
+        textes.add(((Question) question).getEnonce());
+        if (question instanceof QuestionOuverte ouverte) textes.add(ouverte.getGrilleCorrection());
+        if (question instanceof QuestionQCM qcm) qcm.getChoix().forEach(c -> textes.add(c.getTexte()));
+        try {
+            for (String t : textes) rendre(t, valeurs);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private static Map<String, Long> tirer(ParametresQuestion parametres, Random hasard) {

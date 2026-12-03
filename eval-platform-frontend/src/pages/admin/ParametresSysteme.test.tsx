@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AxiosError, type AxiosResponse } from "axios"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { configurationSysteme, historiqueParametres, modifierParametre } from "@/lib/adminVue"
+import {
+  configurationSysteme, historiqueParametres, modifierParametre, type ParametreApi, type SectionConfigurationApi,
+} from "@/lib/adminVue"
 import ParametresSysteme from "./ParametresSysteme"
 
 vi.mock("@/lib/adminVue", async (original) => ({
@@ -13,11 +15,11 @@ vi.mock("@/lib/adminVue", async (original) => ({
   modifierParametre: vi.fn(),
 }))
 
-const ECHECS = {
+const ECHECS: ParametreApi = {
   libelle: "Échecs de connexion avant blocage", valeur: "5", source: "DEPLOIEMENT", modifiable: true,
   cle: "CONNEXION_MAX_ECHECS", nombre: 5, min: 3, max: 20, unite: "",
 }
-const CONFIG = {
+const CONFIG: { sections: SectionConfigurationApi[] } = {
   sections: [
     { titre: "Passation", parametres: [{ libelle: "Marge de tolérance après la fermeture", valeur: "2 min", source: "CODE", modifiable: true,
       cle: "MARGE_TOLERANCE_MINUTES", nombre: 2, min: 0, max: 10, unite: "min" }] },

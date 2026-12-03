@@ -69,6 +69,17 @@ function afficher() {
   )
 }
 
+function afficherA(chemin: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[chemin]}>
+        <Routes><Route path="/enseignant/copies/:id" element={<CopieEnseignant />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+}
+
 const question = (enonce: string) => screen.getByRole("article", { name: new RegExp(enonce) })
 
 describe("copie d'un étudiant vue par l'enseignant", () => {
@@ -130,6 +141,12 @@ describe("copie d'un étudiant vue par l'enseignant", () => {
     fireEvent.change(within(q).getByLabelText("Motif (montré à l'étudiant)"), { target: { value: "Seul un espace final diffère." } })
     fireEvent.click(within(q).getByRole("button", { name: "Enregistrer la révision" }))
     await waitFor(() => expect(reviserNote).toHaveBeenCalledWith(11, 4, "Seul un espace final diffère."))
+  })
+
+  it("revue : adresse sans identifiant valide : message, aucune requête au serveur", async () => {
+    afficherA("/enseignant/copies/abc")
+    expect(await screen.findByText("Adresse de copie invalide.")).toBeTruthy()
+    expect(lireCopie).not.toHaveBeenCalled()
   })
 
   it("revue : QCM à barème négatif : une note jusqu'à moins la pénalité est acceptée, pas en dessous", async () => {

@@ -11,7 +11,10 @@ import {
   GraduationCap,
   LogOut,
   MessageSquareWarning,
+  Bell,
 } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { CLE_NON_LUES, INTERVALLE_COMPTEUR_MS, nombreNonLues } from "@/lib/notifications"
 import { useAuth } from "@/context/AuthContext"
 import {
   Sidebar,
@@ -22,6 +25,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -37,11 +41,20 @@ const menuItems = [
   { title: "Comparer",           url: "/enseignant/comparaison",      icon: Scale                  },
   { title: "Publication résultats", url: "/enseignant/publication",    icon: Users                  },
   { title: "Export résultats",    url: "/enseignant/export",           icon: FileOutput             },
+  // Revue : l'enseignant reçoit des notifications (réclamations déposées) ; la page existait sans lien
+  { title: "Notifications",       url: "/enseignant/notifications",    icon: Bell                   },
 ]
 
 export function EnseignantSidebar() {
   const location = useLocation()
   const { user, logout } = useAuth()
+  // Compteur de la cloche, comme pour l'étudiant : relu toutes les 60 s tant que la page est visible
+  const { data: nonLues = 0 } = useQuery({
+    queryKey: CLE_NON_LUES,
+    queryFn: nombreNonLues,
+    refetchInterval: INTERVALLE_COMPTEUR_MS,
+    refetchIntervalInBackground: false,
+  })
 
   const initiales = user
     ? `${user.prenom?.[0] ?? ""}${user.nom?.[0] ?? ""}`.toUpperCase()
@@ -88,6 +101,14 @@ export function EnseignantSidebar() {
                         </Link>
                       }
                     />
+                    {item.url === "/enseignant/notifications" && nonLues > 0 && (
+                      <SidebarMenuBadge
+                        aria-label={`${nonLues} notification${nonLues > 1 ? "s" : ""} non lue${nonLues > 1 ? "s" : ""}`}
+                        className="rounded-full bg-primary text-primary-foreground"
+                      >
+                        {nonLues > 99 ? "99+" : nonLues}
+                      </SidebarMenuBadge>
+                    )}
                   </SidebarMenuItem>
                 )
               })}

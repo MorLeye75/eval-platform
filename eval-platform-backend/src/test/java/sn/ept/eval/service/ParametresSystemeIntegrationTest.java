@@ -148,4 +148,28 @@ class ParametresSystemeIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("select valeur from parametres_systeme where cle = ?", Integer.class, cle)).isEqualTo(4);
         jdbcTemplate.update("delete from parametres_systeme where cle = ?", cle);
     }
+
+    @Autowired private ParametresSystemeService parametresService;
+
+    @Test
+    @DisplayName("Revue : moyenne de promotion à partir de 3 copies au moins (anonymat) ; une valeur plus basse déjà enregistrée est ramenée à 3")
+    void anonymatDeLaMoyenne() throws Exception {
+        String admin = bearer("admin@ept.sn", "admin123");
+        mockMvc.perform(put("/admin/configuration/parametres/COPIES_MIN_MOYENNE_PROMO").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"valeur\":2,\"motif\":\"Petite promotion\"}"))
+                .andExpect(status().isBadRequest());
+        sn.ept.eval.model.Utilisateur adm = utilisateurRepository.findByEmail("admin@ept.sn").orElseThrow();
+        jdbcTemplate.update("delete from parametres_systeme where cle = 'COPIES_MIN_MOYENNE_PROMO'");
+        jdbcTemplate.update("insert into parametres_systeme (cle, valeur, modifie_le, modifie_par_id) values ('COPIES_MIN_MOYENNE_PROMO', 1, ?, ?)",
+                java.time.LocalDateTime.now(), adm.getId());
+        // Changement enregistré hors service : le cache est vidé par une modification d'un autre paramètre
+        mockMvc.perform(put("/admin/configuration/parametres/SEUIL_REUSSITE_SUR_20").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"valeur\":11,\"motif\":\"Essai\"}"))
+                .andExpect(status().isOk());
+        try {
+            assertThat(parametresService.valeur(sn.ept.eval.model.enums.ParametreModifiable.COPIES_MIN_MOYENNE_PROMO)).isEqualTo(3);
+        } finally {
+            jdbcTemplate.update("delete from parametres_systeme where cle in ('COPIES_MIN_MOYENNE_PROMO', 'SEUIL_REUSSITE_SUR_20')");
+        }
+    }
 }
