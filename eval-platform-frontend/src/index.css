@@ -56,7 +56,7 @@
   --card-foreground: oklch(0.22 0.01 240);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.01 240);
-  --primary: oklch(0.52 0.09 195);
+  --primary: oklch(0.49 0.09 195); /* contraste 4,5:1 aussi sur les fonds teintés bg-primary/10, mesuré sous Firefox */
   --primary-foreground: oklch(0.99 0.005 195);
   --secondary: oklch(0.96 0.01 210);
   --secondary-foreground: oklch(0.28 0.02 220);
@@ -67,20 +67,20 @@
   --destructive: oklch(0.53 0.21 25); /* V2.1 : contraste 4,5:1 sur fond rouge pâle (WCAG AA) */
   --border: oklch(0.92 0.008 220);
   --input: oklch(0.92 0.008 220);
-  --ring: oklch(0.52 0.09 195);
-  --chart-1: oklch(0.52 0.09 195);
+  --ring: oklch(0.49 0.09 195);
+  --chart-1: oklch(0.49 0.09 195);
   --chart-2: oklch(0.62 0.10 160);
   --chart-3: oklch(0.68 0.11 90);
   --chart-4: oklch(0.60 0.13 40);
   --chart-5: oklch(0.55 0.14 300);
   --sidebar: oklch(0.98 0.004 220);
   --sidebar-foreground: oklch(0.22 0.01 240);
-  --sidebar-primary: oklch(0.52 0.09 195);
+  --sidebar-primary: oklch(0.49 0.09 195);
   --sidebar-primary-foreground: oklch(0.99 0.005 195);
   --sidebar-accent: oklch(0.94 0.03 195);
   --sidebar-accent-foreground: oklch(0.30 0.04 200);
   --sidebar-border: oklch(0.92 0.008 220);
-  --sidebar-ring: oklch(0.52 0.09 195);
+  --sidebar-ring: oklch(0.49 0.09 195);
 }
 
 .dark {
