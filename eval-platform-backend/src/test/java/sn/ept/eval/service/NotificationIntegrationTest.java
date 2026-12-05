@@ -69,7 +69,8 @@ class NotificationIntegrationTest {
             e.setTitre("Réseaux " + UUID.randomUUID());
             e.setDureeStandard(30);
             e.setDateOuverture(LocalDateTime.now().minusHours(1));
-            e.setDateFermeture(LocalDateTime.of(2026, 12, 3, 18, 0));
+            // Date fixe (format vérifié dans le message) mais lointaine : en 2026, le test échouait dès le 4 décembre
+            e.setDateFermeture(LocalDateTime.of(2099, 12, 3, 18, 0));
             e.setStatut(StatutEvaluation.EN_COURS);
             e.setResultatsPublies(resultatsPublies);
             e.setEnseignant((Enseignant) utilisateurRepository.findByEmail("prof@ept.sn").orElseThrow());
@@ -132,7 +133,7 @@ class NotificationIntegrationTest {
         assertThat(nombre("prof@ept.sn")).isEqualTo(avantProf + 1);
         String message = jdbcTemplate.queryForObject(
                 "select message from notifications where utilisateur_id = ?", String.class, id(a));
-        assertThat(message).contains("est ouverte jusqu'au 3 déc. 2026 à 18h00");
+        assertThat(message).contains("est ouverte jusqu'au 3 déc. 2099 à 18h00");
         assertThat(jdbcTemplate.queryForObject("select evaluation_id from notifications where utilisateur_id = ?",
                 Long.class, id(a))).isEqualTo(evalId);
     }
