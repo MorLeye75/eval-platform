@@ -125,6 +125,27 @@ describe("validation des corrections IA (DS-08)", () => {
     expect(await screen.findByText("3 propositions en cours de génération.")).toBeTruthy()
   })
 
+  it("une réponse qui reçoit sa proposition quitte « À noter à la main » sans recharger la page (vidéo de démo)", async () => {
+    const aNoter = { reponseId: 10, evaluationId: 7, evaluation: "Génie logiciel", etudiant: "Moussa Diop",
+      question: "Expliquez la différence entre agrégation et composition.", reponse: "L'agrégation est faible.", pointsMax: 5 }
+    // Avant la génération : aucune proposition, la réponse est à noter à la main ; après : la proposition est arrivée
+    vi.mocked(listerCorrectionsIA)
+      .mockResolvedValueOnce({ propositions: [], enCours: 1 })
+      .mockResolvedValue({ propositions: [proposition(1)], enCours: 0 })
+    vi.mocked(listerANoterAlaMain).mockResolvedValueOnce([aNoter]).mockResolvedValue([])
+    vi.mocked(genererPropositionsIA).mockResolvedValue({ evaluationId: 7, nbReponsesAProposer: 1 })
+    afficher()
+    expect(await screen.findByText(/À noter à la main \(1\)/)).toBeTruthy()
+
+    const choix = await screen.findByLabelText("Évaluation terminée :")
+    await within(choix).findByRole("option", { name: "Génie logiciel" })
+    fireEvent.change(choix, { target: { value: "7" } })
+    fireEvent.click(screen.getByRole("button", { name: /Générer les propositions/ }))
+
+    expect(await screen.findByText("1 en attente")).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText(/À noter à la main/)).toBeNull())
+  })
+
   it("réponses sans proposition : le nombre est signalé (génération en cours ou modèle indisponible)", async () => {
     vi.mocked(listerCorrectionsIA).mockResolvedValue({ propositions: [], enCours: 2 })
     afficher()

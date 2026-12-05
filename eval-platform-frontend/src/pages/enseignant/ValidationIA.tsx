@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -9,6 +9,7 @@ import { CheckCircle2, XCircle, ChevronDown, ChevronUp, Bot, User, Sparkles } fr
 import type { StatutProposition } from "@/types"
 import {
   CLE_CORRECTIONS_IA,
+  CLE_NOTES_MANUELLES,
   genererPropositionsIA,
   listerCorrectionsIA,
   rejeterProposition,
@@ -54,6 +55,12 @@ export default function ValidationIA() {
     // Tant que des propositions se génèrent, on relit toutes les 5 s (aucune donnée n'est poussée par le serveur)
     refetchInterval: (q) => ((q.state.data?.enCours ?? 0) > 0 ? 5000 : false),
   })
+  // Une réponse qui reçoit sa proposition quitte « À noter à la main » : la liste est relue à chaque lecture des
+  // propositions (sondage pendant la génération, décision), sinon elle restait affichée en double jusqu'au rechargement
+  const lecturePropositions = corrections.dataUpdatedAt
+  useEffect(() => {
+    if (lecturePropositions > 0) void queryClient.invalidateQueries({ queryKey: CLE_NOTES_MANUELLES })
+  }, [lecturePropositions, queryClient])
   const evaluations = useQuery({ queryKey: CLE_EVALUATIONS_ENSEIGNANT, queryFn: mesEvaluationsEnseignant })
   const terminees = (evaluations.data ?? []).filter((e) => e.statut === "TERMINEE")
 
