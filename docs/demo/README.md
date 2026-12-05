@@ -32,12 +32,17 @@ règles de la correction (QCM avec barème négatif, code au prorata des cas de 
 | Évaluation | État | Ce qu'elle permet de montrer |
 | :--- | :--- | :--- |
 | Structures de données — QCM, Algorithmique — Exercice de code, Bases de données — Quiz chronométré | ouvertes | la passation (QCM, code dans Monaco, quiz chronométré), la supervision en direct |
-| Réseaux — QCM de mi-semestre | terminée il y a 3 semaines, **publiée** | barème négatif ; un absent ; résultats et performances de l'étudiant |
-| Bases de données — Partiel | terminée il y a une semaine, **publiée** | statistiques sur 12 copies, code avec verdicts, **note revue avant publication** (copie de Moussa Diop : historique), alerte d'onglet |
-| **Programmation — Contrôle continu** | terminée il y a 1 h, **à corriger et publier** | copie d'Aminou en attente (code en repli manuel à noter, proposition de l'IA à valider), tiers-temps, absent, alerte ; publiable tout de suite |
+| **Algorithmique — Épreuve à sujets individuels** | ouverte | V2 : plein écran exigé, questions et choix mélangés, 3 questions tirées sur 4, deux QCM à paramètres (chaque copie a ses valeurs), question ouverte avec grille ; comparer le sujet d'Aminou et celui de `fatou.sarr@ept.sn` |
+| Réseaux — QCM de mi-semestre | terminée il y a 3 semaines, **publiée** il y a 19 jours | barème négatif ; un absent ; résultats et performances de l'étudiant ; délai de réclamation dépassé |
+| Bases de données — Partiel | terminée il y a une semaine, **publiée** il y a 4 jours | statistiques sur 12 copies, code avec verdicts, **note revue avant publication** (copie de Moussa Diop : historique), alerte d'onglet ; **réclamation en attente** d'Ibrahima Sy ; Aminou peut encore réclamer (délai de 7 jours) |
+| **Programmation — Contrôle continu** | terminée il y a 1 h, **à corriger et publier** | copie d'Aminou en attente (code en repli manuel à noter, proposition de l'IA à valider, grille de correction), tiers-temps, absent ; **intégrité** : Ibrahima Sy a recopié le code et la réponse de Moussa Diop (paire signalée, collage et sorties de page), second écran chez Khady Gueye ; publiable tout de suite |
 | Systèmes distribués — Examen | publiée, à `prof2@ept.sn` (DIC3) | un autre enseignant : `prof@ept.sn` n'y a pas accès (403) ; statistiques globales de l'admin sur deux promotions |
 | Génie logiciel — Patrons de conception | brouillon | modifier, prévisualiser, publier une évaluation |
 | Systèmes d'exploitation — Ordonnancement | publiée, ouvre dans 2 jours | une évaluation à venir côté étudiant |
+
+Chaque étudiant de démonstration a écrit son propre code et ses propres réponses : la comparaison des copies ne
+signale que la paire recopiée volontairement (contrôle continu). Les propositions de l'IA déjà décidées ne sont pas
+toutes acceptées telles quelles (trop généreuses sur les réponses faibles) : la mesure de l'IA a des écarts à montrer.
 
 ## Vérifier avant de présenter
 

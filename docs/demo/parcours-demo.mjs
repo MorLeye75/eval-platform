@@ -5,10 +5,12 @@ const BASE = process.argv[2] ?? "http://localhost:8080/api"
 const etapes = []
 let n = 0
 
-async function appel(jeton, methode, chemin, corps) {
+// session : la session de passation rendue par « démarrer » (V2, une seule session par copie), envoyée comme le frontend
+async function appel(jeton, methode, chemin, corps, session) {
   const r = await fetch(BASE + chemin, {
     method: methode,
-    headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) },
+    headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
+      ...(session ? { "X-Session-Passation": session } : {}) },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   })
   const texte = await r.text()
@@ -110,20 +112,22 @@ const etu = (await connexion(emailPassation, "MotDePassePassation2026")).token
 r = await appel(etu, "POST", "/soumissions/evaluations/1/demarrer")
 verifier("démarrer l'épreuve", r.statut === 200 || r.statut === 201, `copie ${r.donnees?.id}`)
 const copie = r.donnees
-const sujet = (await appel(etu, "GET", `/soumissions/${copie.id}`)).donnees
+const session = copie?.sessionPassation
+const sujet = (await appel(etu, "GET", `/soumissions/${copie.id}`, undefined, session)).donnees
 const questions = sujet.evaluation?.questions ?? sujet.questions ?? []
-verifier("le sujet ne révèle aucune bonne réponse", !JSON.stringify(sujet).includes("estCorrect"))
+verifier("le sujet ne révèle aucune bonne réponse", questions.length > 0 && !JSON.stringify(sujet).includes("estCorrect"),
+  `${questions.length} question(s)`)
 const reponses = questions.map((q) => ({ questionId: q.id, choixIds: (q.choix ?? []).slice(0, 1).map((c) => c.id) }))
-r = await appel(etu, "PUT", `/soumissions/${copie.id}/sauvegarder`, { reponses, versionAttendue: copie.versionReponses ?? 0 })
+r = await appel(etu, "PUT", `/soumissions/${copie.id}/sauvegarder`, { reponses, versionAttendue: copie.versionReponses ?? 0 }, session)
 verifier("sauvegarde automatique", r.statut === 200 || r.statut === 204, `statut ${r.statut}`)
-r = await appel(etu, "POST", `/soumissions/${copie.id}/changement-onglet`)
+r = await appel(etu, "POST", `/soumissions/${copie.id}/changement-onglet`, undefined, session)
 verifier("changement d'onglet signalé", r.statut === 200 || r.statut === 204)
 
 // ---------------------------------------------------------------- 5. Enseignant : supervision puis résultats
 titre("5. Enseignant : supervision, résultats, export")
 r = await appel(prof, "GET", "/enseignant/supervision/1")
 verifier("supervision en direct", r.statut === 200 && r.donnees.nbCommences >= 1, `${r.donnees?.nbCommences} commencé(s)`)
-r = await appel(etu, "POST", `/soumissions/${copie.id}/soumettre`)
+r = await appel(etu, "POST", `/soumissions/${copie.id}/soumettre`, undefined, session)
 verifier("l'étudiant remet sa copie", r.statut === 200 || r.statut === 204, `statut ${r.statut}`)
 r = await appel(prof, "GET", "/enseignant/evaluations/1/statistiques")
 verifier("statistiques de l'évaluation", r.statut === 200)

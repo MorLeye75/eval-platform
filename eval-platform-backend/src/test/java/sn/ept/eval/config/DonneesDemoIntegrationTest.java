@@ -189,6 +189,91 @@ class DonneesDemoIntegrationTest {
     }
 
     @Test
+    @DisplayName("V2 — Intégrité crédible : les copies honnêtes ne se ressemblent pas ; une seule paire copiée (Diop et Sy) au contrôle")
+    void integriteCredible() throws Exception {
+        String prof = bearer("prof@ept.sn", "prof123");
+        // Partiel : chaque étudiant a écrit son code et sa réponse ; aucune ressemblance signalée
+        String partiel = mockMvc.perform(get("/enseignant/evaluations/" + idDe(prof, DonneesDemoInitializer.TITRE_PARTIEL)
+                        + "/similarites").header("Authorization", prof))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(partiel, "$.paires")).isEmpty();
+
+        // Contrôle : une seule paire, code identique aux noms de variables près, et réponse ouverte recopiée
+        Number controle = idDe(prof, DonneesDemoInitializer.TITRE_CONTROLE);
+        String similarites = mockMvc.perform(get("/enseignant/evaluations/" + controle + "/similarites").header("Authorization", prof))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> paires = JsonPath.read(similarites, "$.paires[*].etudiantA");
+        List<String> autres = JsonPath.read(similarites, "$.paires[*].etudiantB");
+        assertThat(paires).isNotEmpty();
+        for (int i = 0; i < paires.size(); i++) {
+            assertThat(List.of(paires.get(i), autres.get(i))).containsExactlyInAnyOrder("Moussa Diop", "Ibrahima Sy");
+        }
+        assertThat(JsonPath.<List<String>>read(similarites, "$.paires[*].nature")).contains("CODE", "TEXTE");
+
+        // Indice : la majorité des copies n'a rien à signaler ; Diop et Sy sont à examiner
+        String integrite = mockMvc.perform(get("/enseignant/evaluations/" + controle + "/integrite").header("Authorization", prof))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> niveaux = JsonPath.read(integrite, "$.copies[*].niveau");
+        assertThat(niveaux).filteredOn("RIEN_A_SIGNALER"::equals).hasSizeGreaterThanOrEqualTo(6);
+        assertThat(JsonPath.<List<String>>read(integrite, "$.copies[?(@.niveau == 'A_EXAMINER')].etudiant"))
+                .containsExactlyInAnyOrder("Moussa Diop", "Ibrahima Sy");
+        // Les nouveaux indices de la V2 figurent dans le jeu (second écran, collage)
+        Integer nouveaux = jdbcTemplate.queryForObject(
+                "select count(*) from alertes_anti_triche where type in ('ECRAN_ETENDU', 'COLLAGE_EXTERNE')", Integer.class);
+        assertThat(nouveaux).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("V2 — Épreuve ouverte à sujets individuels : plein écran, mélange, tirage et questions à paramètres")
+    void epreuveASujetsIndividuels() throws Exception {
+        Map<String, Object> epreuve = jdbcTemplate.queryForMap("select id, plein_ecran_exige, melanger_questions, melanger_choix, "
+                + "nombre_questions_tirees from evaluations where titre = ?", DonneesDemoInitializer.TITRE_SUJETS);
+        assertThat(epreuve).containsEntry("PLEIN_ECRAN_EXIGE", true).containsEntry("MELANGER_QUESTIONS", true)
+                .containsEntry("MELANGER_CHOIX", true);
+        assertThat((Integer) epreuve.get("NOMBRE_QUESTIONS_TIREES")).isEqualTo(3);
+        Integer parametrees = jdbcTemplate.queryForObject("select count(*) from questions where evaluation_id = ? and parametres is not null",
+                Integer.class, epreuve.get("ID"));
+        assertThat(parametrees).isGreaterThanOrEqualTo(2);
+
+        // Aminou la voit ouverte et peut la démarrer : son sujet est propre à sa copie
+        String aminou = bearer("etudiant@ept.sn", "etudiant123");
+        String liste = mockMvc.perform(get("/etudiant/evaluations").header("Authorization", aminou))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(liste, "$[?(@.titre == '" + DonneesDemoInitializer.TITRE_SUJETS + "')]")).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("V2.1 — Grilles, mesure de l'IA, réclamation en attente et publications datées dans le passé")
+    void nouveautesV21() throws Exception {
+        // Grille de correction sur les questions ouvertes corrigées par l'IA
+        Integer sansGrille = jdbcTemplate.queryForObject("select count(*) from questions_ouvertes qo join questions q on q.id = qo.id "
+                + "join evaluations e on e.id = q.evaluation_id where e.titre in (?, ?) and qo.grille_correction is null",
+                Integer.class, DonneesDemoInitializer.TITRE_CONTROLE, DonneesDemoInitializer.TITRE_PARTIEL);
+        assertThat(sansGrille).isZero();
+
+        // Mesure de l'IA : l'enseignant n'a pas tout accepté tel quel (écarts à montrer)
+        String prof = bearer("prof@ept.sn", "prof123");
+        mockMvc.perform(get("/enseignant/corrections-ia/mesure").header("Authorization", prof))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notesChangees").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.rejetees").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        // Une réclamation attend la réponse de l'enseignant (Ibrahima Sy, partiel)
+        String reclamations = mockMvc.perform(get("/enseignant/reclamations").header("Authorization", prof))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(reclamations, "$[?(@.statut == 'EN_ATTENTE')]")).isNotEmpty();
+
+        // Publications datées comme si elles avaient eu lieu après chaque épreuve : pas de « à l'instant » partout
+        java.sql.Timestamp reseaux = jdbcTemplate.queryForObject("select resultats_publies_le from evaluations where titre = ?",
+                java.sql.Timestamp.class, DonneesDemoInitializer.TITRE_RESEAUX);
+        assertThat(reseaux.toLocalDateTime()).isBefore(java.time.LocalDateTime.now().minusDays(14));
+        Integer recentes = jdbcTemplate.queryForObject("select count(*) from notifications n join evaluations e on e.id = n.evaluation_id "
+                + "where e.titre = ? and n.date_envoi > ?", Integer.class, DonneesDemoInitializer.TITRE_RESEAUX,
+                java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusDays(1)));
+        assertThat(recentes).isZero();
+    }
+
+    @Test
     @DisplayName("Redémarrage : le jeu de données n'est pas recréé (aucun doublon)")
     void pasDeDoublonAuRedemarrage() throws Exception {
         long avant = evaluationRepository.count();

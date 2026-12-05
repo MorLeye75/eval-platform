@@ -75,8 +75,10 @@ test("QCM : réponse sauvegardée côté serveur et retrouvée après rechargeme
 test("résultats : copie remise mais non publiée, aucune note affichée (DS-13)", async ({ page }) => {
   await connecter(page)
 
-  // L'accueil signale la copie remise en attente des résultats
-  await expect(page.getByText("Copie remise · en attente des résultats")).toBeVisible()
+  // « Mes évaluations » les liste toutes : la copie remise y attend ses résultats. L'accueil n'en montre que 4, les
+  // disponibles d'abord : avec l'épreuve à sujets individuels du jeu de démonstration, la copie remise n'y figure plus
+  // (son libellé « Copie remise · en attente des résultats » est vérifié par dashboardEtudiant.test.tsx)
+  await expect(page.getByRole("heading", { name: /Bonjour/ })).toBeVisible()
   await page.goto("/etudiant/evaluations")
   const carte = page.locator('[data-slot="card"]').filter({ hasText: QCM })
   await expect(carte.getByText("En attente des résultats")).toBeVisible()
