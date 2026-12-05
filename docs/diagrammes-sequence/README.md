@@ -12,11 +12,11 @@ Les fichiers `.md` contiennent des diagrammes Mermaid, affichés directement par
 | DS-05 Passage automatique des statuts (mise à jour atomique, notification d'ouverture) | `DS-05-statuts-automatiques.puml` | Aminou | aligné sur le code |
 | DS-06 Aménagement de temps (tiers-temps), plage et verrou de l'évaluation | `DS-06-amenagement-temps.puml` | Aminou | aligné sur le code |
 | DS-07 Publication des résultats d'une évaluation | `DS-07-publication-resultats.puml` | Aminou | aligné sur le code |
-| DS-08 Correction assistée par IA et validation enseignant | `DS-08-correction-ia-validation.puml` | Aminou | aligné sur le code (connecteur IA simulé, vrai modèle à brancher) |
+| DS-08 Correction assistée par IA et validation enseignant | `DS-08-correction-ia-validation.puml` | Aminou | aligné sur le code (correcteur simulé par défaut ; vrai modèle : Groq, ou modèle hébergé à l'école) |
 | DS-09 Statistiques d'une évaluation et export CSV des résultats | `DS-09-statistiques-export.puml` | Aminou | aligné sur le code |
 | DS-10 Liste des épreuves, démarrage et reprise | `DS-10-demarrage.puml` (détaillé), `DS-10-demarrage-simplifie.puml` (présentation) | Mor | aligné sur le code |
 | DS-11 Clôture automatique des copies abandonnées | `DS-11-cloture-automatique.puml` | Mor | aligné sur le code |
-| DS-12 Correction automatique du code via Judge0 | `DS-12-correction-code-judge0.puml` | Mor | aligné sur le code (Judge0 réel non encore testé) |
+| DS-12 Correction automatique du code via Judge0 | `DS-12-correction-code-judge0.puml` | Mor | aligné sur le code (Judge0 réel testé le 14/11 en VM, `deploy/judge0`) |
 | DS-13 Consultation des résultats (détail d'une copie, tableau de bord) | `DS-13-consultation-resultats.puml` | Mor | aligné sur le code |
 | DS-14 Connexion, requêtes authentifiées et déconnexion (JWT) | `DS-14-connexion.puml` | Mor | aligné sur le code |
 | DS-15 Notifications | `DS-15-notifications.puml` | Mor | aligné sur le code |

@@ -27,10 +27,10 @@ un serveur avec GPU (voir `deploy/ia`). Seul nginx est joignable de l'extérieur
 | **Serveur Linux de l'établissement** (Ubuntu) | Les copies et les notes restent dans l'école (souveraineté) ; pas d'abonnement. |
 | **nginx en frontal, HTTPS** (Let's Encrypt) | Un seul domaine pour le frontend et l'API : pas de CORS ouvert, cache des fichiers statiques, certificat renouvelé automatiquement. |
 | **Backend en service système** (systemd) | Redémarrage automatique, journal centralisé, démarrage avec le serveur. |
-| **PostgreSQL local, migrations Flyway** | Le schéma se met à jour seul au démarrage (V1 à V22) ; Hibernate vérifie qu'il correspond au code. |
+| **PostgreSQL local, migrations Flyway** | Le schéma se met à jour seul au démarrage (V1 à V26 aujourd'hui) ; Hibernate vérifie qu'il correspond au code. |
 | **Judge0 sur un hôte séparé** | Le code des étudiants ne s'exécute jamais sur le serveur de la plateforme ; Judge0 exige les cgroups v1 (Ubuntu 20.04, ou plus récent réglé). |
 | **Correction IA simulée par défaut** | Le vrai modèle (Groq) envoie le texte des réponses à un tiers : à activer seulement avec l'accord de l'établissement. |
-| **V2 : modèle d'IA hébergé à l'école** (`deploy/ia`) | Mêmes poids ouverts (gpt-oss) sur un serveur interne, même format d'API : seules les variables `LLM_*` changent, plus rien ne sort de l'école. http et clé facultative acceptés seulement sur le réseau interne. |
+| **V2 : modèle d'IA hébergé à l'école** (`deploy/ia`) | Un modèle à poids ouverts de la même famille (gpt-oss-20b par défaut, gpt-oss-120b avec une carte de 80 Go) sur un serveur interne, même format d'API : seules les variables `LLM_*` changent, plus rien ne sort de l'école. http et clé facultative acceptés seulement sur le réseau interne. |
 | **V2 : Judge0 en production** (`deploy/judge0`) | Hôte dédié, écoute sur l'interface interne, secrets générés, pare-feu posé dans `DOCKER-USER` (Docker contourne ufw), vérification quotidienne. |
 
 ## Grandes étapes
