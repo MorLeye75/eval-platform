@@ -91,6 +91,20 @@ class AntiTricheServiceTest {
     }
 
     @Test
+    @DisplayName("Changement d'onglet : l'alerte décrit un indice à vérifier, jamais une « suspicion de triche »")
+    void alerteFormuleeCommeUnIndice() {
+        soumission.setNbChangementsOnglet(2);
+        etudiantEtCopieVerrouillee();
+
+        antiTricheService.enregistrerChangementOnglet(100L, "etudiant@ept.sn");
+
+        // La supervision affiche « des indices, pas des preuves » juste au-dessus : le texte ne doit pas le contredire
+        verify(alerteAntiTricheRepository).save(argThat(alerte ->
+                alerte.getDescription().startsWith("Indice à vérifier : ")
+                        && !alerte.getDescription().toLowerCase().contains("triche")));
+    }
+
+    @Test
     @DisplayName("Changement d'onglet : pas de nouvelle alerte entre deux seuils, alerte ELEVE au 5e")
     void alerteUniquementAuxSeuils() {
         soumission.setNbChangementsOnglet(3);

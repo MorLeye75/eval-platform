@@ -144,7 +144,7 @@ class IntegriteCopiesIntegrationTest {
     void indiceDIntegrite() throws Exception {
         Fixture f = fixture();
         Long c1 = f.copies().get(0), c2 = f.copies().get(1), c3 = f.copies().get(2), c4 = f.copies().get(3);
-        alerte(c3, TypeAlerte.CHANGEMENT_ONGLET, NiveauAlerte.MODERE, "Suspicion de triche : 3 changements d'onglets");
+        alerte(c3, TypeAlerte.CHANGEMENT_ONGLET, NiveauAlerte.MODERE, "Indice à vérifier : 3 changements d'onglets");
         for (int i = 0; i < 4; i++) alerte(c4, TypeAlerte.COLLAGE_EXTERNE, NiveauAlerte.MODERE, "Collage de 400 caractères (question 2).");
         String prof = bearer("prof@ept.sn", "prof123");
 

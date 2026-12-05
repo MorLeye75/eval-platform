@@ -82,7 +82,8 @@ public class AntiTricheService {
 
         if (nb == SEUIL_ALERTE_MODEREE || nb == SEUIL_ALERTE_ELEVEE) {
             lever(soumission, TypeAlerte.CHANGEMENT_ONGLET, nb == SEUIL_ALERTE_ELEVEE ? NiveauAlerte.ELEVE : NiveauAlerte.MODERE,
-                    "Suspicion de triche : " + nb + " changements d'onglets ou sorties de plein écran détectés.");
+                    // Un indice, pas une accusation : la supervision affiche « des indices, pas des preuves » au-dessus
+                    "Indice à vérifier : " + nb + " changements d'onglets ou sorties de plein écran détectés.");
         }
         return nb;
     }
