@@ -2,7 +2,7 @@
   "info": {
     "name": "Plateforme d'Évaluation EPT — API Collection",
     "_postman_id": "c1f7b889-8d54-4362-9e90-eval-ept-2026",
-    "description": "Collection des endpoints de la Plateforme d'Évaluation EPT (DIC1-GIT), avec authentification JWT automatique.\nDiagrammes de séquence couverts : DS-01 et DS-02 (passation et remise), DS-10 (liste et démarrage), DS-12 (épreuve de code corrigée par Judge0), DS-13 (résultats), DS-14 (connexion, /auth/me).\nChaque login range son jeton : {{token}} (étudiant, utilisé par les dossiers 02 à 04), {{tokenEnseignant}}, {{tokenAdmin}}. La collection se joue d'un bout à l'autre sur une base neuve (profil h2-dev), comme en CI.",
+    "description": "Collection des endpoints de la Plateforme d'Évaluation EPT (DIC1-GIT), avec authentification JWT automatique.\nDiagrammes de séquence couverts : DS-01 et DS-02 (passation et remise), DS-10 (liste et démarrage), DS-12 (épreuve de code corrigée par Judge0), DS-13 (résultats), DS-14 (connexion, /auth/me), et les ajouts des versions 2 : DS-20 (réclamations), DS-21 (session unique, signalements), indice d'intégrité, mesure de l'IA, paramètres modifiables.\nChaque login range son jeton : {{token}} (étudiant, utilisé par les dossiers 02 à 04), {{tokenEnseignant}}, {{tokenAdmin}}. La collection se joue d'un bout à l'autre sur une base neuve (profil h2-dev), comme en CI.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -729,6 +729,216 @@
                 "changement-onglet"
               ]
             }
+          }
+        },
+        {
+          "name": "2.4a DS-21: Sujet demandé sans la session active → statut seulement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : copie lue', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun énoncé hors de la session active', function () {",
+                  "  var j = pm.response.json();",
+                  "  pm.expect(j.statut).to.equal('EN_COURS');",
+                  "  pm.expect(j.questions || []).to.be.empty;",
+                  "  pm.expect(j.sessionPassation == null, 'la session n\\'est jamais renvoyée').to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/soumissions/{{soumissionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soumissions",
+                "{{soumissionId}}"
+              ]
+            },
+            "description": "Sans l'en-tête X-Session-Passation, un second appareil ne lit pas le sujet (DS-21)."
+          }
+        },
+        {
+          "name": "2.4b DS-21: Sauvegarde depuis une autre session → 409 SESSION_REMPLACEE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : copie ouverte ailleurs', function () { pm.response.to.have.status(409); });",
+                  "pm.test('problem+json, code SESSION_REMPLACEE', function () { pm.expect(pm.response.json().code).to.equal('SESSION_REMPLACEE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Session-Passation",
+                "value": "session-d-un-autre-onglet",
+                "description": "Session qui n'est pas la session active de la copie"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soumissions/{{soumissionId}}/sauvegarder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soumissions",
+                "{{soumissionId}}",
+                "sauvegarder"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reponses\": [\n    {\n      \"questionId\": 1,\n      \"choixIds\": [\n        1\n      ]\n    }\n  ],\n  \"versionAttendue\": {{versionReponses}}\n}"
+            },
+            "description": "Une seule session par copie : l'onglet dont la session a été remplacée ne peut plus écrire."
+          }
+        },
+        {
+          "name": "2.4c DS-21: Collage court (sous le seuil) → non signalé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : signalement reçu', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Sous le seuil de l\\'administrateur : aucune alerte', function () { pm.expect(pm.response.json().signale).to.equal(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soumissions/{{soumissionId}}/signalements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soumissions",
+                "{{soumissionId}}",
+                "signalements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"COLLAGE_EXTERNE\",\n  \"longueur\": 1,\n  \"questionId\": 1\n}"
+            },
+            "description": "Jamais le texte collé : sa longueur seulement. Signalé à partir du seuil fixé par l'administrateur."
+          }
+        },
+        {
+          "name": "2.4d DS-21: Signalement d'un type réservé au serveur → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 : type refusé', function () { pm.response.to.have.status(400); });",
+                  "pm.test('problem+json, code REQUETE_INCORRECTE', function () { pm.expect(pm.response.json().code).to.equal('REQUETE_INCORRECTE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "V2 : session de passation reçue au démarrage (une seule session active par copie)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soumissions/{{soumissionId}}/signalements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soumissions",
+                "{{soumissionId}}",
+                "signalements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"SESSION_MULTIPLE\"\n}"
+            },
+            "description": "SESSION_MULTIPLE n'est levé que par le serveur, au démarrage depuis une autre session."
           }
         },
         {
@@ -3931,6 +4141,936 @@
               ]
             },
             "description": "Réservé au rôle ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Réclamations (DS-20, V2.1)",
+      "item": [
+        {
+          "name": "12.1 DS-20: Réclamer avant la publication des résultats → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : réclamation impossible', function () { pm.response.to.have.status(409); });",
+                  "pm.test('problem+json, code RECLAMATION_IMPOSSIBLE', function () { pm.expect(pm.response.json().code).to.equal('RECLAMATION_IMPOSSIBLE'); });",
+                  "pm.test('Le motif du refus est expliqué', function () { pm.expect(pm.response.json().detail).to.include('pas encore publiés'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/etudiant/reclamations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "etudiant",
+                "reclamations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soumissionId\": {{soumissionId}},\n  \"questionId\": 1,\n  \"motif\": \"Ma réponse à la question 1 me semble correcte, pouvez-vous la relire ?\"\n}"
+            },
+            "description": "Une réclamation porte sur une question notée, après la publication des résultats, dans le délai fixé par l'administrateur."
+          }
+        },
+        {
+          "name": "12.2 DS-20: Motif trop court → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 : validation', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Erreur sur le champ motif', function () { pm.expect(pm.response.json().erreursChamps).to.have.property('motif'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/etudiant/reclamations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "etudiant",
+                "reclamations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soumissionId\": {{soumissionId}},\n  \"questionId\": 1,\n  \"motif\": \"court\"\n}"
+            }
+          }
+        },
+        {
+          "name": "12.3 DS-20: Mes réclamations sur ma copie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : liste', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucune réclamation enregistrée (les deux dépôts ont été refusés)', function () { pm.expect(pm.response.json()).to.be.an('array').that.is.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/etudiant/reclamations?soumissionId={{soumissionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "etudiant",
+                "reclamations"
+              ],
+              "query": [
+                {
+                  "key": "soumissionId",
+                  "value": "{{soumissionId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12.4 DS-20: Réclamations d'une copie inconnue → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 : copie introuvable', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/etudiant/reclamations?soumissionId=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "etudiant",
+                "reclamations"
+              ],
+              "query": [
+                {
+                  "key": "soumissionId",
+                  "value": "999999"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12.5 DS-20: Réclamations reçues par l'enseignant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : liste', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Tableau de réclamations', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/reclamations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "reclamations"
+              ]
+            }
+          }
+        },
+        {
+          "name": "12.6 DS-20: Réclamations en attente (filtre statut)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : liste filtrée', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Seulement des réclamations en attente', function () {",
+                  "  pm.response.json().forEach(function (r) { pm.expect(r.statut).to.equal('EN_ATTENTE'); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/reclamations?statut=EN_ATTENTE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "reclamations"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12.7 DS-20: Accepter une réclamation inconnue → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 : réclamation introuvable', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/reclamations/999999/accepter",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "reclamations",
+                "999999",
+                "accepter"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": 1,\n  \"reponse\": \"Votre raisonnement est juste.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "12.8 DS-20: Rejeter une réclamation inconnue → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 : réclamation introuvable', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/reclamations/999999/rejeter",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "reclamations",
+                "999999",
+                "rejeter"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reponse\": \"La note est maintenue : la réponse attendue était B.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "12.9 DS-20: Réclamations reçues réservées aux enseignants → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : rôle étudiant refusé', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/reclamations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "reclamations"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Intégrité des copies et mesure de l'IA (V2.1)",
+      "item": [
+        {
+          "name": "13.1 Indice d'intégrité des copies d'une évaluation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : indices', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un indice par copie remise, avec niveau, points et motifs', function () {",
+                  "  var j = pm.response.json();",
+                  "  pm.expect(j.evaluationId).to.eql(Number(pm.collectionVariables.get('evaluationId')));",
+                  "  pm.expect(j.copies).to.be.an('array').that.is.not.empty;",
+                  "  j.copies.forEach(function (c) {",
+                  "    pm.expect(c).to.include.keys('soumissionId', 'niveau', 'points', 'motifs');",
+                  "    pm.expect(c.points).to.be.at.least(0);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/evaluations/{{evaluationId}}/integrite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "evaluations",
+                "{{evaluationId}}",
+                "integrite"
+              ]
+            },
+            "description": "Un indice à vérifier, jamais une sanction : chaque motif est daté et pesé."
+          }
+        },
+        {
+          "name": "13.2 Indice d'intégrité d'une copie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : indice', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Copie demandée, motifs détaillés', function () {",
+                  "  var j = pm.response.json();",
+                  "  pm.expect(j.soumissionId).to.eql(Number(pm.collectionVariables.get('soumissionId')));",
+                  "  pm.expect(j.motifs).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/soumissions/{{soumissionId}}/integrite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "soumissions",
+                "{{soumissionId}}",
+                "integrite"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.3 Réponses identiques entre copies (similarités)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : comparaison', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Nombre de copies comparées et paires', function () {",
+                  "  var j = pm.response.json();",
+                  "  pm.expect(j.copiesComparees).to.be.at.least(1);",
+                  "  pm.expect(j.paires).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/evaluations/{{evaluationId}}/similarites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "evaluations",
+                "{{evaluationId}}",
+                "similarites"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.4 Intégrité d'une évaluation inconnue → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 : évaluation introuvable', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/evaluations/999999/integrite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "evaluations",
+                "999999",
+                "integrite"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.5 Intégrité réservée à l'enseignant → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : rôle étudiant refusé', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/evaluations/{{evaluationId}}/integrite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "evaluations",
+                "{{evaluationId}}",
+                "integrite"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13.6 Mesure de l'IA sur les propositions décidées",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : mesure', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Compteurs présents ; sans décision, aucun taux inventé', function () {",
+                  "  var j = pm.response.json();",
+                  "  pm.expect(j).to.include.keys('decidees', 'enAttente', 'accepteesTelles', 'notesChangees', 'rejetees', 'questions');",
+                  "  if (j.decidees === 0) { pm.expect(j.tauxAcceptation).to.equal(null); pm.expect(j.ecartMoyen).to.equal(null); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/corrections-ia/mesure",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "corrections-ia",
+                "mesure"
+              ]
+            },
+            "description": "Acceptées telles quelles, notes changées, écart moyen et biais entre la note proposée et la note retenue."
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Paramètres modifiables (V2)",
+      "item": [
+        {
+          "name": "14.1 Valeur hors des bornes → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 : valeur refusée', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Les bornes sont rappelées', function () { pm.expect(pm.response.json().detail).to.include('entre 1 et 60'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/configuration/parametres/RECLAMATION_DELAI_JOURS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "configuration",
+                "parametres",
+                "RECLAMATION_DELAI_JOURS"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valeur\": 0,\n  \"motif\": \"Essai d'une valeur hors des bornes\"\n}"
+            }
+          }
+        },
+        {
+          "name": "14.2 Changement sans motif → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 : motif obligatoire', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/configuration/parametres/RECLAMATION_DELAI_JOURS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "configuration",
+                "parametres",
+                "RECLAMATION_DELAI_JOURS"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valeur\": 7,\n  \"motif\": \" \"\n}"
+            }
+          }
+        },
+        {
+          "name": "14.3 Paramètre inconnu ou non modifiable → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 : paramètre introuvable', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/configuration/parametres/INCONNU",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "configuration",
+                "parametres",
+                "INCONNU"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valeur\": 7,\n  \"motif\": \"Essai d'un paramètre inconnu\"\n}"
+            }
+          }
+        },
+        {
+          "name": "14.4 Historique des changements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : historique', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Page de l\\'historique, rien d\\'enregistré pour les essais refusés', function () {",
+                  "  var j = pm.response.json();",
+                  "  pm.expect(j.content).to.be.an('array');",
+                  "  pm.expect(j.page).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/configuration/historique",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "configuration",
+                "historique"
+              ]
+            }
+          }
+        },
+        {
+          "name": "14.5 Paramètres réservés à l'administrateur → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : rôle enseignant refusé', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenEnseignant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/configuration/parametres/RECLAMATION_DELAI_JOURS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "configuration",
+                "parametres",
+                "RECLAMATION_DELAI_JOURS"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valeur\": 10,\n  \"motif\": \"Un enseignant ne change pas les réglages\"\n}"
+            }
           }
         }
       ]

@@ -1,0 +1,84 @@
+@startuml DS-21_session_plein_ecran
+title DS-21 — Une seule session par copie, plein écran et signalements du navigateur (V2)
+hide footbox
+autonumber
+actor "Étudiant" as E
+boundary "Onglet A" as A
+boundary "Onglet B\n(ou autre appareil)" as O
+control "Backend Spring" as B
+control "SoumissionService\nAntiTricheService" as S
+entity "BDD" as D
+
+note over B
+  Les règles qui comptent (temps, session unique) sont contrôlées par le **serveur** : un navigateur modifié peut
+  taire un signalement, pas reprendre une copie sans être vu. Chaque signalement est un **indice** pour l'enseignant,
+  jamais une sanction automatique (supervision de DS-17, page d'intégrité de l'évaluation).
+  Toute action sur la copie en cours porte l'en-tête X-Session-Passation reçu au démarrage.
+end note
+
+== Démarrage : la session de l'onglet ==
+E -> A : ouvre l'épreuve
+A -> B ++ : POST /api/soumissions/evaluations/{id}/demarrer (sans en-tête au premier chargement)
+B -> S ++ : demarrerOuReprendre(id, email, session)
+S -> D : copie verrouillée (FOR UPDATE), créée si besoin (DS-10)
+S -> D : sessionPassation = nouvel identifiant (UUID)
+S --> B -- : copie + sessionPassation, pleinEcranExige, seuilCollage
+B --> A -- : 200 OK
+A -> A : garde la session ; chaque requête suivante l'envoie dans X-Session-Passation
+
+== Plein écran exigé par l'enseignant ==
+alt plein écran disponible
+  E -> A : « Passer en plein écran »
+  A -> A : requestFullscreen() ; épreuve affichée
+  E -> A : quitte le plein écran (Échap, changement d'application)
+  A -> A : épreuve masquée, le chrono continue
+  A -> B ++ : POST /api/soumissions/{id}/changement-onglet
+  B -> S ++ : enregistrerChangementOnglet
+  S -> D : copie FOR UPDATE ; compteur + 1 (seulement si EN_COURS)
+  opt compteur = 3 ou 5
+    S -> D : alerte CHANGEMENT_ONGLET (MODERE à 3, ELEVE à 5)
+  end
+  S --> B -- : nbChangementsOnglet
+  B --> A -- : 200 OK (le compteur du serveur survit au rechargement)
+else appareil sans plein écran, ou refus du navigateur
+  A -> A : l'étudiant compose quand même (jamais bloqué pendant que le temps passe)
+  A -> B ++ : POST /api/soumissions/{id}/signalements { type: PLEIN_ECRAN_IMPOSSIBLE }
+  B -> S : alerte INFO, une seule fois par copie
+  B --> A -- : 200 OK { signale }
+end
+
+== Signalements du navigateur ==
+opt collage venu de l'extérieur de l'épreuve, au-delà du seuil de l'administrateur
+  A -> B ++ : POST /api/soumissions/{id}/signalements { type: COLLAGE_EXTERNE, longueur, questionId }
+  note right of A : jamais le texte collé : sa longueur seulement
+  B -> S : alerte MODERE (au plus 20 par copie)
+  B --> A -- : 200 OK { signale }
+end
+opt second écran branché (navigateurs qui l'indiquent)
+  A -> B ++ : POST /api/soumissions/{id}/signalements { type: ECRAN_ETENDU }
+  B -> S : alerte MODERE, une seule fois par copie
+  B --> A -- : 200 OK { signale }
+end
+alt type inconnu, ou type réservé au serveur
+  B --> A : 400 Bad Request
+end
+
+== Une seule session par copie ==
+E -> O : ouvre la même copie
+O -> B ++ : POST /api/soumissions/evaluations/{id}/demarrer (sans la session de A)
+B -> S ++ : demarrerOuReprendre
+S -> D : nouvelle sessionPassation : celle de A est coupée
+S -> D : alerte SESSION_MULTIPLE (MODERE, au plus 20 par copie)
+S --> B -- : copie + nouvelle session
+B --> O -- : 200 OK : la copie se poursuit ici, réponses déjà sauvegardées comprises
+
+A -> B ++ : PUT /api/soumissions/{id}/sauvegarder (session de A)
+B -> S : verifierSession : session différente
+B --> A -- : 409 Conflict, code SESSION_REMPLACEE
+A -> A : onglet inerte : « copie ouverte ailleurs » ; réponses gardées dans le tampon local
+note over A, B
+  Même refus pour la remise (POST /soumettre) et le quiz (question suivante).
+  GET /api/soumissions/{id} sans la session active : statut seulement, jamais les énoncés.
+  Recharger la page de A reprend la copie dans A, et coupe B à son tour (nouvelle alerte).
+end note
+@enduml
