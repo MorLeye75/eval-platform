@@ -1,6 +1,5 @@
 # Plateforme d'évaluation EPT
 
-[![Licence : MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
@@ -193,8 +192,6 @@ bout. Chiffres des tests et de la couverture mesurés le 5 décembre 2026 ; la c
 
 ---
 
-## Licence
-
-Projet publié sous licence MIT : voir [LICENSE](LICENSE).
+## Auteurs
 
 Réalisé par **Mor LEYE** et **Mouhamed Aminou NIANG**, École Polytechnique de Thiès, 2026.
