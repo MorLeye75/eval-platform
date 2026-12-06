@@ -121,7 +121,7 @@ jobs:
       - name: Install Postman CLI
         run: curl -o- "https://dl-cli.pstmn.io/install/linux64.sh" | sh
 
-      # Contrat de l'API vu par l'étudiant : connexion, passation, épreuve de code, résultats (DS-01 à DS-14)
+      # Contrat de l'API : les trois rôles, DS-01 à DS-21 (dont réclamations, session unique, intégrité, paramètres)
       - name: Run Postman Collection
         run: >
           postman collection run docs/Plateforme_Evaluation_Postman_Collection.json
