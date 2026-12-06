@@ -24,10 +24,12 @@ Les fichiers `.md` contiennent des diagrammes Mermaid, affichés directement par
 | DS-19 Comparaison de plusieurs évaluations par leur enseignant | `DS-19-comparaison-evaluations.puml` | Aminou | aligné sur le code |
 | DS-17 Supervision d'une évaluation en cours (lecture seule, sondage) | `DS-17-supervision-temps-reel.puml` | Aminou | aligné sur le code |
 | DS-16 Administration (comptes, mots de passe provisoires, import CSV) | `DS-16-administration.puml` | Aminou | aligné sur le code |
+| DS-20 Réclamation d'un étudiant sur une question de sa copie (V2.1) | `DS-20-reclamation.puml` | Mor | aligné sur le code |
+| DS-21 Une seule session par copie, plein écran et signalements du navigateur (V2) | `DS-21-session-plein-ecran.puml` | Mor | aligné sur le code |
 
 Numérotation : DS-03 à DS-09 pour les modules d'Aminou, DS-10 à DS-15 pour ceux de Mor, DS-16 réservé à
-l'administration. Les alternatives des diagrammes s'écrivent `alt texte` et non `alt [texte]` : PlantUML ajoute déjà
-les crochets.
+l'administration, DS-20 et DS-21 aux ajouts des versions 2. Les alternatives des diagrammes s'écrivent `alt texte`
+et non `alt [texte]` : PlantUML ajoute déjà les crochets.
 
 Chaîne « publication et consultation des résultats » : DS-04 publie l'**évaluation**, DS-01 et DS-11 remettent et
 clôturent les copies, DS-12 les corrige, DS-07 publie les **résultats**, DS-15 notifie, DS-13 les affiche à l'étudiant.

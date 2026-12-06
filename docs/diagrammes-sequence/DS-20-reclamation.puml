@@ -1,0 +1,104 @@
+@startuml DS-20_reclamation
+title DS-20 — Réclamation d'un étudiant sur une question de sa copie (V2.1)
+hide footbox
+autonumber
+actor "Étudiant" as E
+boundary "Frontend React" as F
+control "Backend Spring" as B
+control "ReclamationService" as R
+entity "BDD" as D
+actor "Enseignant" as P
+
+note over B
+  Une réclamation porte sur **une question** d'une copie, jamais sur la copie entière. Rien n'est automatique :
+  la note ne change que par la décision de l'enseignant, par le même chemin qu'une révision (trace, note finale).
+  Délai : paramètre RECLAMATION_DELAI_JOURS de l'administrateur (7 jours par défaut, de 1 à 60).
+  **Migration** : V24 (table reclamation, date de publication des résultats, notifications), index en V26.
+end note
+
+== Dépôt par l'étudiant ==
+E -> F : sur le détail de sa copie, « Réclamer sur cette question » + motif
+F -> B ++ : POST /api/etudiant/reclamations { soumissionId, questionId, motif }
+alt jeton absent ou invalide
+  B --> F : 401 Unauthorized
+else rôle différent de ETUDIANT
+  B --> F : 403 Forbidden
+else motif vide, de moins de 10 ou de plus de 2000 caractères
+  B --> F : 400 Bad Request (problem+json)
+else
+  B -> R ++ : deposer(requete, email)
+  R -> D : copie de l'étudiant connecté ?
+  alt copie introuvable, ou aucune réponse à cette question
+    R --> B : 404 Not Found
+  else copie d'un autre étudiant
+    R --> B : 403 Forbidden
+  else résultats non publiés, ou copie pas encore EVALUE
+    R --> B : 409 Réclamation impossible
+  else date de publication inconnue, ou délai dépassé
+    R --> B : 409 Réclamation impossible (« délai de N jours dépassé »)
+  else réponse pas encore notée par l'enseignant
+    R --> B : 409 Réclamation impossible
+  else une réclamation existe déjà pour cette réponse
+    R --> B : 409 Réclamation impossible (une seule par question)
+  else
+    R -> D : INSERT reclamation (EN_ATTENTE, motif, note avant)
+    R -> D : notification RECLAMATION_DEPOSEE à l'enseignant
+    R --> B -- : réclamation
+    B --> F -- : 201 Created
+    F --> E : « En attente de la réponse de l'enseignant »
+  end
+end
+
+== Lecture ==
+E -> F : rouvre sa copie
+F -> B ++ : GET /api/etudiant/reclamations?soumissionId=
+B --> F -- : 200 OK : ses réclamations, état et réponse de l'enseignant
+
+P -> F : ouvre « Réclamations » (filtres : évaluation, état)
+F -> B ++ : GET /api/enseignant/reclamations?evaluationId=&statut=
+B -> D : réclamations des évaluations de cet enseignant seulement
+B --> F -- : 200 OK : question telle que l'étudiant l'a lue, sa réponse, motif, note
+
+== Décision de l'enseignant ==
+alt Accepter
+  P -> F : nouvelle note (+ réponse facultative)
+  F -> B ++ : PUT /api/enseignant/reclamations/{id}/accepter { note, reponse? }
+  B -> R ++ : accepter(id, decision, email)
+  R -> D : SELECT reclamation … FOR UPDATE
+  alt réclamation introuvable
+    R --> B : 404 Not Found
+  else évaluation d'un autre enseignant
+    R --> B : 403 Forbidden
+  else déjà ACCEPTEE ou REJETEE
+    R --> B : 409 Réclamation impossible (« déjà traitée »)
+  else note absente
+    R --> B : 400 Bad Request
+  else
+    R -> D : révision de la note (motif « Réclamation acceptée … »), note finale recalculée
+    R -> D : notification NOTE_REVISEE à l'étudiant
+    R -> D : reclamation ACCEPTEE, note après, traitée par / le
+    R --> B -- : réclamation
+    B --> F -- : 200 OK
+  end
+else Rejeter
+  P -> F : réponse obligatoire (la note est maintenue)
+  F -> B ++ : PUT /api/enseignant/reclamations/{id}/rejeter { reponse }
+  B -> R ++ : rejeter(id, decision, email)
+  R -> D : SELECT reclamation … FOR UPDATE
+  alt réclamation introuvable / autre enseignant / déjà traitée
+    R --> B : 404 / 403 / 409
+  else réponse vide
+    R --> B : 400 Bad Request (« Expliquez à l'étudiant… »)
+  else
+    R -> D : reclamation REJETEE, réponse, traitée par / le
+    R -> D : notification RECLAMATION_TRAITEE à l'étudiant
+    R --> B -- : réclamation
+    B --> F -- : 200 OK
+  end
+end
+
+note over R, D
+  Deux décisions simultanées : la seconde attend le verrou, relit l'état et reçoit 409 ;
+  la colonne de version de la réclamation garde le même garde-fou si le verrou était contourné.
+end note
+@enduml
