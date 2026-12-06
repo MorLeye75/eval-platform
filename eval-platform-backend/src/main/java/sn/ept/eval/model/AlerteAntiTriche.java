@@ -1,5 +1,6 @@
 package sn.ept.eval.model;
 
+import sn.ept.eval.model.enums.TypeAlerte;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import sn.ept.eval.model.enums.NiveauAlerte;
@@ -20,6 +21,11 @@ public class AlerteAntiTriche extends AuditableEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private NiveauAlerte niveau;
+
+    /** V2 : nature de l'alerte (changement d'onglet par défaut, comme les alertes d'avant la V2). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private TypeAlerte type = TypeAlerte.CHANGEMENT_ONGLET;
 
     @Column(nullable = false)
     private LocalDateTime dateDetection = LocalDateTime.now();
@@ -52,6 +58,9 @@ public class AlerteAntiTriche extends AuditableEntity {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public TypeAlerte getType() { return type; }
+    public void setType(TypeAlerte type) { this.type = type; }
 
     public NiveauAlerte getNiveau() { return niveau; }
     public void setNiveau(NiveauAlerte niveau) { this.niveau = niveau; }

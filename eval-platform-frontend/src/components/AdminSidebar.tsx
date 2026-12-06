@@ -20,6 +20,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 const menuItems = [
@@ -38,6 +39,10 @@ export function AdminSidebar() {
     ? `${user.prenom?.[0] ?? ""}${user.nom?.[0] ?? ""}`.toUpperCase()
     : "AD"
 
+  // Sur téléphone, le menu est un panneau par-dessus la page : il se replie dès qu'on choisit une page
+  const { isMobile, setOpenMobile } = useSidebar()
+  const replierSurTelephone = () => { if (isMobile) setOpenMobile(false) }
+
   return (
     <Sidebar className="border-r border-border/60">
       <SidebarHeader className="p-3">
@@ -54,7 +59,7 @@ export function AdminSidebar() {
 
       <SidebarContent className="px-2">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+          <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Navigation
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -71,7 +76,7 @@ export function AdminSidebar() {
                       isActive={isActive}
                       className="group h-10 rounded-xl font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary hover:bg-muted"
                       render={
-                        <Link to={item.url}>
+                        <Link to={item.url} onClick={replierSurTelephone}>
                           <item.icon className="size-4 transition-colors group-data-[active=true]:text-primary" />
                           <span>{item.title}</span>
                         </Link>
@@ -90,7 +95,7 @@ export function AdminSidebar() {
           <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               <div className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                   {initiales}
                 </div>
                 <div className="flex min-w-0 flex-col leading-tight">

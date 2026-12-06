@@ -5,11 +5,16 @@ import {
   Eye,
   CheckCircle2,
   BarChart3,
+  Scale,
   Users,
   FileOutput,
   GraduationCap,
   LogOut,
+  MessageSquareWarning,
+  Bell,
 } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { CLE_NON_LUES, INTERVALLE_COMPTEUR_MS, nombreNonLues } from "@/lib/notifications"
 import { useAuth } from "@/context/AuthContext"
 import {
   Sidebar,
@@ -20,8 +25,10 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 const menuItems = [
@@ -29,18 +36,33 @@ const menuItems = [
   { title: "Mes évaluations",     url: "/enseignant/evaluations",      icon: ClipboardList          },
   { title: "Supervision live",    url: "/enseignant/supervision",      icon: Eye                    },
   { title: "Validation IA",       url: "/enseignant/validation-ia",    icon: CheckCircle2           },
+  { title: "Réclamations",        url: "/enseignant/reclamations",     icon: MessageSquareWarning   },
   { title: "Statistiques",        url: "/enseignant/statistiques",     icon: BarChart3              },
+  { title: "Comparer",           url: "/enseignant/comparaison",      icon: Scale                  },
   { title: "Publication résultats", url: "/enseignant/publication",    icon: Users                  },
   { title: "Export résultats",    url: "/enseignant/export",           icon: FileOutput             },
+  // Revue : l'enseignant reçoit des notifications (réclamations déposées) ; la page existait sans lien
+  { title: "Notifications",       url: "/enseignant/notifications",    icon: Bell                   },
 ]
 
 export function EnseignantSidebar() {
   const location = useLocation()
   const { user, logout } = useAuth()
+  // Compteur de la cloche, comme pour l'étudiant : relu toutes les 60 s tant que la page est visible
+  const { data: nonLues = 0 } = useQuery({
+    queryKey: CLE_NON_LUES,
+    queryFn: nombreNonLues,
+    refetchInterval: INTERVALLE_COMPTEUR_MS,
+    refetchIntervalInBackground: false,
+  })
 
   const initiales = user
     ? `${user.prenom?.[0] ?? ""}${user.nom?.[0] ?? ""}`.toUpperCase()
     : "EN"
+
+  // Sur téléphone, le menu est un panneau par-dessus la page : il se replie dès qu'on choisit une page
+  const { isMobile, setOpenMobile } = useSidebar()
+  const replierSurTelephone = () => { if (isMobile) setOpenMobile(false) }
 
   return (
     <Sidebar className="border-r border-border/60">
@@ -58,7 +80,7 @@ export function EnseignantSidebar() {
 
       <SidebarContent className="px-2">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+          <SidebarGroupLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Navigation
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -73,12 +95,20 @@ export function EnseignantSidebar() {
                       isActive={isActive}
                       className="group h-10 rounded-xl font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary hover:bg-muted"
                       render={
-                        <Link to={item.url}>
+                        <Link to={item.url} onClick={replierSurTelephone}>
                           <item.icon className="size-4 transition-colors group-data-[active=true]:text-primary" />
                           <span>{item.title}</span>
                         </Link>
                       }
                     />
+                    {item.url === "/enseignant/notifications" && nonLues > 0 && (
+                      <SidebarMenuBadge
+                        aria-label={`${nonLues} notification${nonLues > 1 ? "s" : ""} non lue${nonLues > 1 ? "s" : ""}`}
+                        className="rounded-full bg-primary text-primary-foreground"
+                      >
+                        {nonLues > 99 ? "99+" : nonLues}
+                      </SidebarMenuBadge>
+                    )}
                   </SidebarMenuItem>
                 )
               })}
@@ -92,7 +122,7 @@ export function EnseignantSidebar() {
           <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               <div className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                   {initiales}
                 </div>
                 <div className="flex min-w-0 flex-col leading-tight">

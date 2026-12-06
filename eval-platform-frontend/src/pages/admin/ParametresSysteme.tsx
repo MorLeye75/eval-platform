@@ -1,248 +1,205 @@
 import { useState } from "react"
-import { CheckCircle2 } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { History, Pencil } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  CLE_CONFIGURATION,
+  CLE_HISTORIQUE_PARAMETRES,
+  configurationSysteme,
+  historiqueParametres,
+  modifierParametre,
+  type ParametreApi,
+  type SourceParametre,
+} from "@/lib/adminVue"
+import { messageErreur } from "@/lib/passation"
 
-/* ---------------------------------------------------------------
-   Données mockées — à remplacer par :
-   const { data } = useQuery({ queryKey: ["admin-settings"], queryFn: () => api.get("/admin/settings") })
-   La sauvegarde utilisera : useMutation(() => api.put("/admin/settings", form))
+// ============================================================
+// Configuration en vigueur (DS-18, section D) : ce que le serveur applique réellement. Chaque valeur vient du serveur et
+// dit d'où elle vient. V2 : certains paramètres se modifient ici (motif obligatoire, historique) ; le reste (secrets,
+// fournisseur d'IA, Judge0, durée des sessions) relève du déploiement. Aucun secret n'est exposé par l'API.
+// ============================================================
 
-   Les champs sont contrôlés (useState) pour que le bouton
-   "Enregistrer" puisse lire les valeurs saisies.
---------------------------------------------------------------- */
-
-interface Settings {
-  sauvegardeAuto: boolean
-  intervalSauvegarde: number        // secondes
-  detectionAntTriche: boolean
-  margeToleranceTimer: number       // secondes
-  soumissionAutoExpiration: boolean
-  correctionIA: boolean
-  validationManuelleObligatoire: boolean
-  baremeNegatifQCM: boolean
-  judge0Actif: boolean
-  nomEtablissement: string
-  domaineEmail: string
-  retentionDonnees: number          // mois
-  modeInscription: "ADMIN_UNIQUEMENT" | "AUTO"
-}
-
-const DEFAULT: Settings = {
-  sauvegardeAuto: true,
-  intervalSauvegarde: 30,
-  detectionAntTriche: true,
-  margeToleranceTimer: 10,
-  soumissionAutoExpiration: true,
-  correctionIA: true,
-  validationManuelleObligatoire: true,
-  baremeNegatifQCM: false,
-  judge0Actif: true,
-  nomEtablissement: "École Polytechnique de Thiès",
-  domaineEmail: "@ept.sn",
-  retentionDonnees: 24,
-  modeInscription: "ADMIN_UNIQUEMENT",
+const LIBELLE_SOURCE: Record<SourceParametre, string> = {
+  CODE: "Fixé dans le code",
+  DEPLOIEMENT: "Configuration du déploiement",
+  ADMIN: "Choisi par un administrateur",
 }
 
 export default function ParametresSysteme() {
-  const [form, setForm] = useState<Settings>(DEFAULT)
-
-  function toggle(key: keyof Settings) {
-    setForm((f) => ({ ...f, [key]: !f[key] }))
-  }
-
-  function set<K extends keyof Settings>(key: K, val: Settings[K]) {
-    setForm((f) => ({ ...f, [key]: val }))
-  }
-
-  function handleSave() {
-    // TODO : mutation API → api.put("/admin/settings", form)
-  }
+  const configuration = useQuery({ queryKey: CLE_CONFIGURATION, queryFn: configurationSysteme })
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">Paramètres système</h1>
-        <p className="mt-1 text-muted-foreground">Configuration générale de la plateforme d'évaluation.</p>
+        <p className="mt-1 text-muted-foreground">Configuration réellement appliquée par la plateforme.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* Passation & sécurité */}
-        <Card className="rounded-2xl border-border/60 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-bold">Passation &amp; sécurité</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-0">
-            <SettingRow
-              title="Sauvegarde automatique"
-              desc="Sauvegarde des réponses pendant la passation."
-              checked={form.sauvegardeAuto}
-              onToggle={() => toggle("sauvegardeAuto")}
-              badge={`${form.intervalSauvegarde} s`}
-            />
-            <SettingRow
-              title="Détection anti-triche"
-              desc="Journaliser les changements d'onglet et pertes de focus."
-              checked={form.detectionAntTriche}
-              onToggle={() => toggle("detectionAntTriche")}
-            />
-            <SettingRow
-              title="Marge de tolérance timer"
-              desc="Délai de grâce après expiration avant verrouillage."
-              checked={true}
-              onToggle={() => {}}
-              badge={`${form.margeToleranceTimer} s`}
-              readOnly
-            />
-            <SettingRow
-              title="Soumission auto à expiration"
-              desc="Soumettre automatiquement à la fin du temps imparti."
-              checked={form.soumissionAutoExpiration}
-              onToggle={() => toggle("soumissionAutoExpiration")}
-            />
-          </CardContent>
-        </Card>
+      <p className="rounded-xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
+        Les paramètres marqués « Modifier » s'appliquent aussitôt, avec un motif gardé dans l'historique. Les autres se
+        changent dans la configuration du serveur (variables d'environnement) ou demandent une nouvelle version.
+      </p>
 
-        {/* Correction & IA */}
-        <Card className="rounded-2xl border-border/60 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-bold">Correction &amp; IA</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-0">
-            <SettingRow
-              title="Correction IA (questions ouvertes)"
-              desc="Activer l'assistance OpenAI pour les questions ouvertes."
-              checked={form.correctionIA}
-              onToggle={() => toggle("correctionIA")}
-            />
-            <SettingRow
-              title="Validation manuelle obligatoire"
-              desc="Toute note IA doit être validée par un enseignant."
-              checked={form.validationManuelleObligatoire}
-              onToggle={() => toggle("validationManuelleObligatoire")}
-            />
-            <SettingRow
-              title="Barème négatif QCM"
-              desc="Autoriser les points négatifs sur mauvaise réponse."
-              checked={form.baremeNegatifQCM}
-              onToggle={() => toggle("baremeNegatifQCM")}
-            />
-            <SettingRow
-              title="Judge0 — exécution de code"
-              desc="Service d'exécution sécurisée pour les exercices."
-              checked={form.judge0Actif}
-              onToggle={() => toggle("judge0Actif")}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      {configuration.isPending && <p role="status" className="py-8 text-center text-sm text-muted-foreground">Chargement de la configuration…</p>}
+      {configuration.isError && (
+        <p role="alert" className="py-8 text-center text-sm text-destructive">
+          {messageErreur(configuration.error, "Impossible de charger la configuration.")}{" "}
+          <button type="button" onClick={() => configuration.refetch()} className="underline">Réessayer</button>
+        </p>
+      )}
 
-      {/* Paramètres généraux */}
-      <Card className="rounded-2xl border-border/60 shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-bold">Paramètres généraux</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label>Nom de l'établissement</Label>
-              <Input
-                value={form.nomEtablissement}
-                onChange={(e) => set("nomEtablissement", e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Domaine email autorisé</Label>
-              <Input
-                value={form.domaineEmail}
-                onChange={(e) => set("domaineEmail", e.target.value)}
-                className="rounded-xl"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Seuls les emails de ce domaine peuvent s'inscrire.
-              </p>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Rétention des données (mois)</Label>
-              <Input
-                type="number"
-                value={form.retentionDonnees}
-                onChange={(e) => set("retentionDonnees", Number(e.target.value))}
-                className="rounded-xl"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Mode d'inscription</Label>
-              <Select
-                value={form.modeInscription}
-                onValueChange={(v) => set("modeInscription", v as Settings["modeInscription"])}
-              >
-                <SelectTrigger className="rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ADMIN_UNIQUEMENT">Création par l'administrateur uniquement</SelectItem>
-                  <SelectItem value="AUTO">Auto-inscription autorisée</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+      {configuration.isSuccess && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {configuration.data.sections.map((section) => (
+            <Card key={section.titre} className="rounded-2xl border-border/60 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-bold">{section.titre}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="flex flex-col divide-y divide-border">
+                  {section.parametres.map((p) => <LigneParametre key={p.libelle} p={p} />)}
+                </dl>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
-          <div className="mt-6 flex gap-2.5">
-            <button
-              onClick={handleSave}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <CheckCircle2 className="size-4" /> Enregistrer les modifications
-            </button>
-            <button
-              onClick={() => setForm(DEFAULT)}
-              className="rounded-xl border border-border bg-background px-4 py-2.5 text-xs font-semibold transition-colors hover:bg-muted"
-            >
-              Annuler
-            </button>
-          </div>
-        </CardContent>
-      </Card>
+      <HistoriqueChangements />
     </div>
   )
 }
 
-/* ── Sous-composant ──────────────────────────────────────────── */
-
-function SettingRow({ title, desc, checked, onToggle, badge, readOnly = false }: {
-  title: string
-  desc: string
-  checked: boolean
-  onToggle: () => void
-  badge?: string
-  readOnly?: boolean
-}) {
+function LigneParametre({ p }: { p: ParametreApi }) {
+  const [edition, setEdition] = useState(false)
   return (
-    <div className="flex items-center justify-between border-b border-border py-4 last:border-none">
-      <div className="pr-4">
-        <p className="text-[13px] font-semibold">{title}</p>
-        <p className="mt-0.5 max-w-[360px] text-[11px] text-muted-foreground">{desc}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        {badge && (
-          <span className="rounded-full bg-muted px-2.5 py-[3px] text-[11px] font-semibold text-muted-foreground">
-            {badge}
-          </span>
-        )}
-        {/* shadcn Switch */}
-        <Switch checked={checked} onCheckedChange={readOnly ? undefined : onToggle} disabled={readOnly} />
-      </div>
+    <div data-parametre className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+      <dt className="text-sm text-muted-foreground">{p.libelle}</dt>
+      <dd className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold">{p.valeur}</span>
+        <span className="flex items-center gap-2">
+          <Badge variant="outline" className="rounded-full text-[11px] font-medium">{LIBELLE_SOURCE[p.source]}</Badge>
+          {p.modifiable && p.cle && !edition && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setEdition(true)} aria-label={`Modifier « ${p.libelle} »`}>
+              <Pencil className="size-3.5" aria-hidden /> Modifier
+            </Button>
+          )}
+        </span>
+      </dd>
+      {edition && p.cle && <FormulaireParametre p={p} fermer={() => setEdition(false)} />}
     </div>
   )
+}
+
+function FormulaireParametre({ p, fermer }: { p: ParametreApi; fermer: () => void }) {
+  const client = useQueryClient()
+  const [valeur, setValeur] = useState(String(p.nombre ?? ""))
+  const [motif, setMotif] = useState("")
+  const [erreur, setErreur] = useState<string | null>(null)
+  const min = p.min ?? 0
+  const max = p.max ?? Number.MAX_SAFE_INTEGER
+  const idBase = `parametre-${p.cle}`
+
+  const mutation = useMutation({
+    mutationFn: (v: { valeur: number; motif: string }) => modifierParametre(p.cle as string, v.valeur, v.motif),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: CLE_CONFIGURATION })
+      client.invalidateQueries({ queryKey: CLE_HISTORIQUE_PARAMETRES })
+      fermer()
+    },
+    onError: (e) => setErreur(messageErreur(e, "Le paramètre n'a pas pu être modifié.")),
+  })
+
+  function enregistrer(e: React.FormEvent) {
+    e.preventDefault()
+    const n = Number(valeur)
+    if (valeur.trim() === "" || !Number.isInteger(n) || n < min || n > max) {
+      setErreur(`Valeur entre ${min} et ${max}.`)
+      return
+    }
+    if (motif.trim() === "") {
+      setErreur("Le motif est obligatoire.")
+      return
+    }
+    setErreur(null)
+    mutation.mutate({ valeur: n, motif: motif.trim() })
+  }
+
+  return (
+    <form onSubmit={enregistrer} className="mt-2 flex flex-col gap-2 rounded-xl bg-muted/50 p-3" noValidate>
+      <label htmlFor={`${idBase}-valeur`} className="text-xs font-medium">Nouvelle valeur</label>
+      <div className="flex items-center gap-2">
+        <Input id={`${idBase}-valeur`} type="number" inputMode="numeric" min={min} max={max} step={1} value={valeur}
+               onChange={(e) => setValeur(e.target.value)} className="w-28" />
+        <span className="text-xs text-muted-foreground">{p.unite} (entre {min} et {max})</span>
+      </div>
+      <label htmlFor={`${idBase}-motif`} className="text-xs font-medium">Motif du changement</label>
+      <Textarea id={`${idBase}-motif`} value={motif} maxLength={500} rows={2} onChange={(e) => setMotif(e.target.value)} />
+      {erreur && <p role="alert" className="text-xs text-destructive">{erreur}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={mutation.isPending}>Enregistrer</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={fermer}>Annuler</Button>
+      </div>
+    </form>
+  )
+}
+
+function HistoriqueChangements() {
+  // Revue : l'historique se parcourt page par page (20 changements par page côté serveur)
+  const [page, setPage] = useState(0)
+  const historique = useQuery({
+    queryKey: [...CLE_HISTORIQUE_PARAMETRES, page],
+    queryFn: () => historiqueParametres(page),
+    placeholderData: (precedent) => precedent,
+  })
+  const totalPages = historique.data?.totalPages ?? 0
+  return (
+    <Card className="rounded-2xl border-border/60 shadow-sm">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-base font-bold">
+          <History className="size-4" aria-hidden /> Historique des changements
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {historique.isPending && <p role="status" className="text-sm text-muted-foreground">Chargement de l'historique…</p>}
+        {historique.isError && <p className="text-sm text-destructive">{messageErreur(historique.error, "Historique indisponible.")}</p>}
+        {historique.isSuccess && historique.data.content.length === 0 && (
+          <p className="text-sm text-muted-foreground">Aucun changement pour l'instant.</p>
+        )}
+        {historique.isSuccess && historique.data.content.length > 0 && (
+          <ul aria-label="Historique des changements" className="flex flex-col divide-y divide-border">
+            {historique.data.content.map((h, i) => (
+              <li key={`${h.cle}-${h.modifieLe}-${i}`} className="flex flex-col gap-0.5 py-2.5 text-sm">
+                <span><span className="font-semibold">{h.libelle}</span> : {h.ancienneValeur} → {h.nouvelleValeur}</span>
+                <span className="text-muted-foreground">« {h.motif} » — {h.auteur}, le {dateHeure(h.modifieLe)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {totalPages > 1 && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <Button variant="outline" size="sm" className="rounded-xl" disabled={page === 0 || historique.isFetching}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}>
+              Plus récents
+            </Button>
+            <span className="text-xs text-muted-foreground">{`Page ${page + 1} sur ${totalPages}`}</span>
+            <Button variant="outline" size="sm" className="rounded-xl" disabled={page >= totalPages - 1 || historique.isFetching}
+                    onClick={() => setPage((p) => p + 1)}>
+              Plus anciens
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** « 02/12/2026 à 09:30 », lu tel quel depuis le LocalDateTime du serveur (pas de fuseau ajouté). */
+function dateHeure(iso: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso)
+  return m ? `${m[3]}/${m[2]}/${m[1]} à ${m[4]}:${m[5]}` : iso
 }
