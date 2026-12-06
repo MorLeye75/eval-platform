@@ -1,205 +1,200 @@
-# 🎓 EvalPlatform — Open-Source University Assessment & Automated Grading Engine
+# Plateforme d'évaluation EPT
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Java: 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
-[![Spring Boot: 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![React: 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
-[![TypeScript: 6](https://img.shields.io/badge/TypeScript-6-blue.svg)](https://www.typescriptlang.org/)
-[![Database: PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-336791.svg)](https://www.postgresql.org/)
-[![Testing: Testcontainers](https://img.shields.io/badge/Testing-Testcontainers-black.svg)](https://testcontainers.com/)
-[![Sandbox: Judge0](https://img.shields.io/badge/Sandbox-Judge0-red.svg)](https://judge0.com/)
+[![Licence : MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
+[![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
+[![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://www.postgresql.org/)
+[![Judge0](https://img.shields.io/badge/Bac%20%C3%A0%20sable-Judge0-red.svg)](https://judge0.com/)
 
-**EvalPlatform** is an open-source digital assessment, automated code-grading, and academic integrity platform currently under active development at **École Polytechnique de Thiès (EPT, Senegal)** as a transversal engineering project (DIC1-GIT).
+**Plateforme intelligente d'évaluation et de correction automatique**, réalisée par **Mor LEYE** et
+**Mouhamed Aminou NIANG** dans le cadre du projet transversal de la classe DIC1-GIT (Département Informatique et
+Télécommunications, **École Polytechnique de Thiès**), sous l'encadrement du Dr Michel SECK, du Pr Mamadou Diallo
+DIOUF, du Pr Abdoul Aziz CISS et du Pr Ibrahima GUEYE.
 
-It is designed to address the high licensing costs, lack of infrastructure resilience (network packet loss, campus NAT bottlenecks), and fragmented workflows of existing tools by offering a sovereign, reliable, and self-hosted examination system for computer science education.
+Elle couvre tout le cycle d'une évaluation : création par l'enseignant, passation par l'étudiant, correction,
+publication des résultats, réclamations et suivi des performances. Les QCM sont corrigés aussitôt, le code des
+étudiants est exécuté contre des cas de test dans un bac à sable (Judge0), et les réponses ouvertes reçoivent une note
+proposée par un modèle de langage, que l'enseignant valide toujours.
+
+Quatre principes guident tout le projet :
+
+- **le serveur fait foi** : temps, notes, droits et session sont décidés par le serveur ; le navigateur affiche ;
+- **l'IA propose, l'enseignant décide** : aucune note n'est écrite sans sa décision ;
+- **des indices, jamais des preuves** : ce que l'anti-triche relève est présenté à l'enseignant comme un indice à vérifier ;
+- **rien d'inventé à l'écran** : sans donnée, on affiche « — », jamais un 0 trompeur.
 
 ---
 
-## 🏛️ System Architecture
+## Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Client ["Client Layer (React 19 / TypeScript 6 / Tailwind CSS)"]
-        A["Passation Shell (Polymorphic Engine)"]
-        B["Monaco Code Editor (C, C++, Java, Python, JS)"]
-        C["Dual-Buffer Auto-Save (LocalStorage + API Debounce)"]
-        D["Anti-Cheat Telemetry (Tab Visibility / Fullscreen)"]
+flowchart LR
+    subgraph N["Navigateur"]
+        F["Application React 19<br/>(étudiant, enseignant, administrateur)"]
     end
-
-    subgraph Gateway ["Security & API Layer (Spring Security / JWT)"]
-        E["AuthTokenFilter & RBAC (Admin, Teacher, Student)"]
-        F["Anti-Brute Force Protection (TentativesConnexionService)"]
-        G["RFC 7807 ProblemDetail Uniform Error Handling"]
+    subgraph S["Serveur de l'école"]
+        B["API Spring Boot 3.5<br/>JWT, rôles, règles métier"]
+        D[("PostgreSQL 16<br/>migrations Flyway V1 à V26")]
     end
+    J["Judge0<br/>(hôte à part)"]
+    IA["Modèle de langage<br/>Groq, ou hébergé à l'école<br/>(vLLM, Ollama)"]
+    M["SMTP de l'établissement"]
 
-    subgraph Core ["Application Core (Spring Boot 3.5 / Java 21)"]
-        H["SoumissionService (Optimistic Lock & Versioning)"]
-        I["TempsEpreuveService (Deterministic Clock Injection)"]
-        J["QuizService (Sequential One-Question Pipeline)"]
-        K["ClotureCopiesService (60s Batch Non-blocking Auto-close)"]
-    end
-
-    subgraph Sandbox ["Automated Grading Sandbox (Judge0)"]
-        L["CorrectionService (@Async 3-Phase Worker Pipeline)"]
-        M["Judge0 Self-Hosted Docker Sandbox"]
-    end
-
-    subgraph Data ["Persistence Layer (PostgreSQL 17 / Flyway)"]
-        N["PostgreSQL 17 (Flyway V1 -> V17 Migration Schema)"]
-        O["HikariCP Connection Pool (Short Tx Isolation)"]
-    end
-
-    Client -->|HTTPS / JWT| Gateway
-    Gateway --> Core
-    Core --> Data
-    Core --> Sandbox
+    F -- "HTTPS, JSON" --> B
+    B --> D
+    B -- "exécution du code" --> J
+    B -- "propositions de note" --> IA
+    B -- "mot de passe oublié" --> M
 ```
 
----
-
-## ✨ Key Capabilities
-
-### 1. 📝 Polymorphic Student Passation Engine
-- **Unified Assessment Interface**: Single polymorphic screen ([`PassationEpreuve.tsx`](eval-platform-frontend/src/pages/etudiant/passation/PassationEpreuve.tsx)) supporting Multiple Choice Questions (single/multi-select), open conceptual essay questions, and live programming exercises.
-- **Embedded IDE Experience**: Built-in Monaco code editor supporting syntax highlighting, auto-indentation, and multi-language execution in C, C++, Java, Python, and JavaScript.
-- **Sequential Timed Quizzes**: Dedicated question-by-question quiz engine ([`QuizService.java`](eval-platform-backend/src/main/java/sn/ept/eval/service/QuizService.java)) where future questions remain completely sealed from the client until unlocked.
-
-### 2. ⚡ Automated Code Grading Sandbox (Judge0 Integration)
-- **3-Phase Worker Model**:
-  1. *Short-Transaction Locking*: Claims pending copies under optimistic/pessimistic locks.
-  2. *Off-Transaction Asynchronous Execution*: Dispatches code and test suites (visible + hidden) to Judge0 without tying up database connection pools.
-  3. *Resilient Score Recording*: Records results with exponential backoff and automatic retry logic.
-- **Safety First**: Full execution isolation with memory limits, execution time thresholds, and compile-time sandboxing.
-
-### 3. 🛡️ Academic Integrity & Anti-Cheat
-- **Zero Leakage**: Student DTOs strictly filter out `estCorrect` indicators, teacher rubrics, and hidden validation test cases until official publication.
-- **Strict Anti-IDOR**: Identities are extracted cryptographically from verified JWT tokens; students can only access their designated promotion and their own copies.
-- **Telemetry Monitoring**: Client-side tab switches and focus losses are tracked and persisted in real time to generate teacher supervision alerts.
-- **Brute-Force & Spraying Defense**: Two-tier memory-bounded rate limiting tracking `(email, IP)` pairs and collective campus NAT addresses.
-
-### 4. ⏱️ Deterministic Temporal Integrity & Resilience
-- **Injected `java.time.Clock`**: Complete elimination of hardcoded system clocks to ensure 100% deterministic time calculations and reproducible automated tests.
-- **Batch Auto-Close Job**: Background scheduler running every 60s to close expired submissions with zero N+1 database queries and automated accommodation (tiers-temps) calculation.
-- **Network-Fault Tolerance**: Dual-buffer auto-save guarantees that local draft changes survive browser crashes or Wi-Fi packet drops.
-
-### 5. 🤖 AI-Assisted Open Question Evaluation
-- Built-in data architecture (`PropositionIA`) designed for LLM-assisted grading of essay answers, suggesting rubric-aligned grades and constructive justifications for teacher validation. The teacher validates, edits or rejects each proposal; answers without a proposal can be graded by hand (`GET /enseignant/corrections-manuelles`).
-- The LLM connector sits behind the `CorrecteurIA` interface; a real provider is still to be plugged in.
-
-### 6. 👩‍🏫 Teacher Space
-- **Assessment builder**: wizard (general info → questions → preview) saving drafts server-side; QCM, open, code and timed-quiz questions; **duplicate** an assessment into a new draft; publish / unpublish / delete.
-- **Extra time (tiers-temps)**: per-student duration override, locked once the student has started.
-- **Live supervision** (read-only, 15 s polling): who has started / submitted, anti-cheat alerts as indications, never as proof.
-- **Results**: statistics, per-student grades (same rows as the CSV export), CSV export, per-question detail export and PDF report, **comparison of 2 to 6 assessments** (grades normalised to /20), controlled publication to students — immediately or **scheduled** at a chosen date (published automatically once the tolerance margin has passed).
-
-### 7. 🛠️ Administrator Space
-- **Accounts** (never deleted, only deactivated): create, edit, deactivate / reactivate, CSV import of students (all-or-nothing, with a per-line error report).
-- **Provisional passwords**: generated server-side, shown once, stored hashed. A provisional password must be replaced at first login (the server answers `403 MOT_DE_PASSE_A_CHANGER` on every route except `/auth` and `/profil`); resetting a password cuts the account's open sessions.
-- **Promotions**: create, rename, delete when empty.
-- **Overview**: dashboard, global supervision (30 s polling) and global statistics (grades normalised to /20, `null` — never 0 — when there is no data). The system-settings page shows the configuration the server actually applies, read-only, with the source of each value (code or deployment) and never a secret.
+Une seule instance du serveur, une seule base : les copies sont protégées par des verrous de ligne et un numéro de
+version, et les corrections (Judge0, IA) tournent en tâche de fond, hors du temps de réponse. La remise d'une copie ne
+dépend jamais d'un service externe : si Judge0 ou le modèle d'IA est indisponible, la correction est retentée plus tard.
 
 ---
 
-## 🛠️ Technology Stack
+## Fonctionnalités
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Backend** | Java 21, Spring Boot 3.5, Spring Data JPA, Hibernate 6, Spring Security 6 (JWT), Flyway, Jackson |
-| **Frontend** | React 19, TypeScript 6, Vite 8, Tailwind CSS v4, TanStack Query v5, Monaco Editor, Lucide Icons |
-| **Database** | PostgreSQL 17, HikariCP, JPA Auditing |
-| **Testing** | JUnit 5, Mockito, AssertJ, Testcontainers (PostgreSQL 17), StatementInspector (N+1 Traps), Vitest |
-| **Sandbox** | Judge0 API (Docker containerized execution) |
+### Étudiant
+
+- Liste de ses évaluations, démarrage et reprise d'une copie, chrono calé sur le temps restant du serveur.
+- Un seul écran pour les QCM (un ou plusieurs choix), les questions ouvertes et le code (éditeur Monaco : C, C++, Java,
+  Python, JavaScript) ; quiz chronométré à une question à la fois, imposé par le serveur.
+- Sauvegarde automatique toutes les 30 s avec copie locale dans le navigateur : une coupure réseau ne fait rien perdre.
+- Résultats une fois publiés : note, détail par question, verdicts du code, motif des notes revues ; tableau de bord
+  des performances (moyenne de la promotion et écart, jamais de rang).
+- **Réclamation (V2.1)** sur une question précise, dans le délai fixé par l'administrateur.
+- Notifications, profil, changement de mot de passe, **mot de passe oublié (V2)** par lien à usage unique.
+
+### Enseignant
+
+- Assistant de création en trois étapes (informations, questions, aperçu), brouillons, duplication, publication et
+  dépublication ; **barème négatif (V2)** facultatif par question de QCM, la note d'une copie ne descendant jamais sous 0.
+- **Sujet propre à chaque copie (V2)** : questions et choix mélangés, tirage et paramètres des questions.
+- Aménagement de temps (tiers-temps) par étudiant, verrouillé dès que l'étudiant a commencé.
+- Supervision en direct d'une épreuve (lecture seule, relue toutes les 15 s).
+- Correction : propositions de l'IA à valider, ajuster ou rejeter ; notes à la main quand il n'y a pas de proposition ;
+  copie complète d'un étudiant et révision tracée d'une note (motif obligatoire, historique).
+- **Mesure de l'IA (V2.1)** : propositions acceptées telles quelles, notes changées, écart moyen et biais, questions où
+  le modèle s'écarte le plus.
+- **Intégrité des copies (V2.1)** : indice par copie, motifs datés et pesés, réponses identiques entre copies.
+- **Réclamations reçues (V2.1)** : accepter avec une nouvelle note, ou rejeter avec une réponse.
+- Statistiques, notes par étudiant, exports CSV (résultats, détail par question) et rapport PDF, comparaison de 2 à 6
+  évaluations (notes ramenées sur 20), publication des résultats immédiate ou programmée.
+
+### Administrateur
+
+- Comptes jamais supprimés, seulement désactivés : création, modification, import CSV d'étudiants (tout ou rien, avec
+  rapport d'erreurs par ligne), promotions.
+- Mots de passe provisoires générés par le serveur, affichés une seule fois, à changer à la première connexion.
+- Tableau de bord, supervision globale, statistiques globales.
+- Configuration réellement appliquée, sans aucun secret ; **réglages modifiables (V2)** entre leurs bornes, avec motif
+  obligatoire et historique (délai de réclamation, seuil de collage signalé…).
+
+### Intégrité des épreuves
+
+- Le sujet envoyé à l'étudiant ne contient jamais les bonnes réponses ni les cas de test cachés.
+- **Une seule session par copie (V2)** : rouvrir la copie dans un autre onglet ou sur un autre appareil coupe le premier
+  et prévient l'enseignant. C'est le serveur qui le contrôle.
+- **Plein écran (V2)** si l'enseignant l'exige ; sorties d'onglet et de plein écran comptées par le serveur ; collage
+  venu de l'extérieur de l'épreuve et second écran signalés (la longueur du texte collé, jamais son contenu).
+- Clôture automatique des copies abandonnées à la fin du temps.
 
 ---
 
-## 🚀 Quick Start
+## Technologies
 
-### Prerequisites
-- **JDK 21** or later
-- **Maven 3.9+**
-- **Node.js 20+** and **npm** / **pnpm**
-- **Docker** (optional, for PostgreSQL and Judge0 local sandbox)
+| Couche | Technologies |
+| :-- | :-- |
+| Serveur | Java 21, Spring Boot 3.5, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway, OpenAPI (Swagger UI) |
+| Interface | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, éditeur Monaco |
+| Base de données | PostgreSQL 16 (H2 en mémoire pour le développement rapide) |
+| Exécution du code | Judge0, sur un hôte à part |
+| Correction assistée | API au format OpenAI : Groq (gpt-oss-120b) ; vLLM ou Ollama pour un modèle hébergé à l'école |
+| Tests | JUnit 5, Testcontainers (PostgreSQL), Vitest, Testing Library, Playwright avec axe-core, Postman |
 
-### 1. Clone the repository
+---
+
+## Démarrage rapide
+
+Prérequis : Java 21, Maven, Node.js 22. PostgreSQL et Docker sont facultatifs.
+
 ```bash
-git clone https://github.com/MorLeye75/eval-platform.git
-cd eval-platform
-```
+git clone https://github.com/MorLeye75/eval-platform.git && cd eval-platform
 
-### 2. Run Backend (`eval-platform-backend`)
-
-#### Option A: In-Memory Development (H2 Dev Profile)
-Zero external database required:
-```bash
+# Serveur, sans base à installer (H2 en mémoire, données de démonstration créées au démarrage)
 cd eval-platform-backend
 mvn spring-boot:run -Dspring-boot.run.profiles=h2-dev
-```
-- API Base URL: `http://localhost:8080/api`
-- Swagger UI Documentation: `http://localhost:8080/api/swagger-ui/index.html`
-- H2 Console: `http://localhost:8080/api/h2-console`
 
-#### Option B: Local PostgreSQL (Dev Profile)
-```bash
-# Create local database
-createdb eval_platform_db
-
-# Run Spring Boot (Flyway automatically applies the V1..V17 migrations)
-mvn spring-boot:run
-```
-
-### 3. Run Frontend (`eval-platform-frontend`)
-```bash
-cd ../eval-platform-frontend
+# Interface, dans un second terminal
+cd eval-platform-frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173` in your browser.
+
+- Interface : `http://localhost:5173`
+- API : `http://localhost:8080/api`, documentation interactive sur `http://localhost:8080/api/swagger-ui/index.html`
+
+Avec PostgreSQL : créer une base vide `eval_platform_db`, puis lancer `mvn spring-boot:run` (profil `dev`) ; Flyway
+crée le schéma au premier démarrage. Les variables de configuration (base, JWT, Judge0, modèle d'IA, e-mails) sont
+décrites dans [`eval-platform-backend/README.md`](eval-platform-backend/README.md).
+
+Comptes de démonstration (développement seulement) :
+
+| Rôle | E-mail | Mot de passe |
+| :-- | :-- | :-- |
+| Administrateur | `admin@ept.sn` | `admin123` |
+| Enseignant | `prof@ept.sn` | `prof123` |
+| Étudiant | `etudiant@ept.sn` | `etudiant123` |
+
+Par défaut, la correction des réponses ouvertes utilise un correcteur **simulé**, sans réseau. Brancher un vrai modèle
+(Groq ou modèle hébergé) envoie le texte des réponses au fournisseur choisi : voir [`docs/demo/README.md`](docs/demo/README.md)
+et [`deploy/ia/README.md`](deploy/ia/README.md).
 
 ---
 
-## 🧪 Automated Test Suite
+## Tests
 
-EvalPlatform is engineered with a strict quality-first philosophy:
+| Niveau | Outils | Volume | Ce qui est vérifié |
+| :-- | :-- | :-- | :-- |
+| Serveur | JUnit 5, Spring Boot Test, Testcontainers | 504 tests, 94 % des lignes couvertes | règles métier, sécurité, concurrence, migrations sur une vraie base PostgreSQL |
+| Interface | Vitest, Testing Library | 441 tests, 83 % des lignes couvertes | écrans, formulaires, sauvegarde hors ligne, cas d'erreur |
+| Bout en bout | Playwright, axe-core | 26 scénarios | parcours complets contre le vrai serveur, accessibilité WCAG 2.1 AA, affichage sur téléphone |
+| Contrat de l'API | Collection Postman | 105 requêtes, 150 assertions | les trois rôles, DS-01 à DS-21 |
+| Charge | [`docs/tests-charge`](docs/tests-charge/README.md) | 120 étudiants en même temps | aucune erreur, médiane de 63 ms, 99,9 % des requêtes sous 500 ms |
 
 ```bash
-# Run backend integration tests with Testcontainers (real PostgreSQL 17)
-cd eval-platform-backend
-mvn clean test
-
-# Run frontend unit & component tests
-cd ../eval-platform-frontend
-npm run test
+cd eval-platform-backend && mvn test             # serveur (sans Docker, les tests PostgreSQL sont ignorés)
+cd eval-platform-frontend && npm test            # interface
+cd eval-platform-frontend && npm run test:e2e    # bout en bout (jar du serveur construit au préalable)
 ```
 
-- **Backend (~380 tests)**: integration suites on H2 and on real PostgreSQL (Testcontainers, run by CI), covering concurrency, pessimistic locks, token lifecycles, RBAC and N+1 query regression traps.
-- **Frontend (~340 Vitest tests)**: passation hooks (`usePassation`, `useAutoSave`), timers, anti-cheat, and the teacher / admin screens.
-- **API contract**: a Postman collection (`docs/Plateforme_Evaluation_Postman_Collection.json`, run locally with Newman: ~70 requests, 100+ assertions).
+L'intégration continue (GitHub Actions) rejoue à chaque modification les tests du serveur, l'analyse statique, les
+tests et la construction de l'interface, la collection Postman contre un serveur démarré, et les parcours de bout en
+bout. Chiffres des tests et de la couverture mesurés le 5 décembre 2026 ; la collection Postman a été complétée le
+6 décembre.
 
 ---
 
-## 📚 Documentation
+## Documentation
 
-- [`docs/diagrammes-sequence/`](docs/diagrammes-sequence/README.md): one PlantUML sequence diagram per feature (DS-01 … DS-18). The code follows them; any change starts there.
-- [`eval-platform-backend/README.md`](eval-platform-backend/README.md): routes, services, configuration, migrations.
-- [`eval-platform-frontend/README.md`](eval-platform-frontend/README.md): screens and the API they use.
-- [`docs/strategie-deploiement.md`](docs/strategie-deploiement.md): deployment strategy (target architecture, choices, main steps, security, backups, risks).
-- [`docs/demo/`](docs/demo/README.md): demo dataset, on-screen walkthrough and presentation plan.
-
----
-
-## 👥 Demo Credentials (Local Dev Only)
-
-| Role | Email | Password | Access Scope |
-| :--- | :--- | :--- | :--- |
-| **Administrateur** | `admin@ept.sn` | `admin123` | System oversight & promotion management |
-| **Enseignant** | `prof@ept.sn` | `prof123` | Exam builder, AI grading & supervision |
-| **Étudiant (DIC2)** | `etudiant@ept.sn` | `etudiant123` | Polymorphic exam taking & live coding |
+| Document | Contenu |
+| :-- | :-- |
+| [`eval-platform-backend/README.md`](eval-platform-backend/README.md) | routes de l'API, services, configuration, migrations |
+| [`eval-platform-frontend/README.md`](eval-platform-frontend/README.md) | écrans, API utilisées, règles de la passation |
+| [`docs/diagrammes-sequence/`](docs/diagrammes-sequence/README.md) | un diagramme de séquence PlantUML par fonctionnalité (DS-01 à DS-21), alignés sur le code |
+| [`docs/strategie-deploiement.md`](docs/strategie-deploiement.md) | architecture cible, choix, étapes, sécurité, sauvegardes, risques |
+| [`deploy/`](deploy/) | installation de Judge0, du modèle d'IA hébergé et des sauvegardes PostgreSQL |
+| [`docs/tests-charge/`](docs/tests-charge/README.md) | test de charge de la passation et résultats |
+| [`docs/demo/`](docs/demo/README.md) | jeu de démonstration, parcours à l'écran, plan de présentation |
+| [`docs/Plateforme_Evaluation_Postman_Collection.json`](docs/Plateforme_Evaluation_Postman_Collection.json) | collection Postman de l'API |
+| [`docs/cahier_des_charges.docx`](docs/cahier_des_charges.docx) | cahier des charges du projet |
 
 ---
 
-## 📄 License & Attribution
+## Licence
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+Projet publié sous licence MIT : voir [LICENSE](LICENSE).
 
-Developed with pride by **Mor Leye & contributors** as part of the engineering curriculum at **École Polytechnique de Thiès (EPT)**.
-
+Réalisé par **Mor LEYE** et **Mouhamed Aminou NIANG**, École Polytechnique de Thiès, 2026.
