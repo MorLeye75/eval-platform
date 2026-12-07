@@ -1,0 +1,31 @@
+# Configuration GitGuardian (ggshield et analyse du dépôt).
+# Les valeurs ignorées ici ne sont pas des secrets : ce sont les identifiants des comptes
+# de démonstration, créés uniquement dans les profils dev, h2-dev et test
+# (DataInitializer, DonneesDemoInitializer), et le secret JWT de développement.
+# En production, les mots de passe sont générés aléatoirement et le secret JWT est imposé
+# par variable d'environnement.
+version: 2
+
+secret:
+  # Tests automatisés, scripts de démonstration et collection Postman :
+  # ils ne contiennent que des comptes fictifs.
+  ignored_paths:
+    - "eval-platform-backend/src/test/**"
+    - "eval-platform-frontend/e2e/**"
+    - "eval-platform-frontend/src/**/*.test.ts"
+    - "eval-platform-frontend/src/**/*.test.tsx"
+    - "docs/demo/**"
+    - "docs/tests-charge/**"
+    - "docs/Plateforme_Evaluation_Postman_Collection.json"
+
+  # Mots de passe des comptes de démonstration, cités aussi dans les README
+  # (empreintes SHA-256 des valeurs).
+  ignored_matches:
+    - name: "Compte de démonstration admin@ept.sn"
+      match: 240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9
+    - name: "Compte de démonstration prof@ept.sn"
+      match: 00624b02e1f9b996a3278f559d5d55313552ad2c0bafc82adfd975c12df61eaf
+    - name: "Compte de démonstration etudiant@ept.sn"
+      match: 36432aa0a54a06c13ca2ff16cef78ca66e1cd5fa869f36791a79bc4f4c5d8120
+    - name: "Secret JWT par défaut des profils dev et h2-dev"
+      match: 41e76e73e503484d240369c68439c64df3b801ba7f162c04db11b623e99839b7
