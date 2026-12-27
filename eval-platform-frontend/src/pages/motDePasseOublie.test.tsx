@@ -95,7 +95,9 @@ describe("mot de passe oublié : nouveau mot de passe depuis le lien", () => {
     afficherReinitialisation()
     saisirMotDePasse("NouveauMotDePasse1", "Autre1234")
     expect(boutonModifier().disabled).toBe(true)
-    saisirMotDePasse("court")
+    saisirMotDePasse("court1")
+    expect(boutonModifier().disabled).toBe(true)
+    saisirMotDePasse("abcdefghij")
     expect(boutonModifier().disabled).toBe(true)
     await waitFor(() => expect(reinitialiserMotDePasse).not.toHaveBeenCalled())
   })
@@ -104,5 +106,15 @@ describe("mot de passe oublié : nouveau mot de passe depuis le lien", () => {
     afficherReinitialisation("/reset-password")
     expect(screen.getByText("Lien invalide")).toBeTruthy()
     expect(screen.queryByLabelText("Mot de passe")).toBeNull()
+  })
+
+  it("jeton dans le fragment du lien : le formulaire l'envoie au serveur", async () => {
+    window.location.hash = "jeton-fragment"
+    afficherReinitialisation("/reset-password")
+    saisirMotDePasse("NouveauMotDePasse1")
+
+    expect(await screen.findByText("Mot de passe modifié")).toBeTruthy()
+    expect(reinitialiserMotDePasse).toHaveBeenCalledWith("jeton-fragment", "NouveauMotDePasse1")
+    window.location.hash = ""
   })
 })
