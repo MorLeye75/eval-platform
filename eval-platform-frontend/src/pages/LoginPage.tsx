@@ -5,7 +5,9 @@ import { useAuth } from "@/context/AuthContext"
 import { accueilPour } from "@/lib/roles"
 
 export default function LoginPage() {
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, chargement } = useAuth()
+
+  if (chargement) return null
 
   if (isAuthenticated && user) {
     return <Navigate to={accueilPour(user.role)} replace />

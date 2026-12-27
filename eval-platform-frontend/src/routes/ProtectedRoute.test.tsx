@@ -7,7 +7,7 @@ import { ProtectedRoute } from "./ProtectedRoute"
 
 function afficher(user: User | null, chemin: string) {
   render(
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login: vi.fn(), logout: vi.fn(), updateUser: vi.fn() }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, chargement: false, login: vi.fn(), logout: vi.fn(), updateUser: vi.fn() }}>
       <MemoryRouter initialEntries={[chemin]}>
         <Routes>
           <Route path="/login" element={<p>page de connexion</p>} />
