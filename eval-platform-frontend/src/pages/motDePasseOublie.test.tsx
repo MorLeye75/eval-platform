@@ -108,13 +108,13 @@ describe("mot de passe oublié : nouveau mot de passe depuis le lien", () => {
     expect(screen.queryByLabelText("Mot de passe")).toBeNull()
   })
 
-  it("jeton dans le fragment du lien : le formulaire l'envoie au serveur", async () => {
-    window.location.hash = "jeton-fragment"
-    afficherReinitialisation("/reset-password")
+  it("jeton dans le fragment du lien : le formulaire l'envoie au serveur et efface le fragment de l'URL", async () => {
+    window.history.replaceState(null, "", "/reset-password#jeton-fragment")
+    afficherReinitialisation("/reset-password#jeton-fragment")
+    expect(window.location.hash).toBe("")
     saisirMotDePasse("NouveauMotDePasse1")
 
     expect(await screen.findByText("Mot de passe modifié")).toBeTruthy()
     expect(reinitialiserMotDePasse).toHaveBeenCalledWith("jeton-fragment", "NouveauMotDePasse1")
-    window.location.hash = ""
   })
 })

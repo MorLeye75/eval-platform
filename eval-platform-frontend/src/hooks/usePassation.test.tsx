@@ -414,4 +414,18 @@ describe("V2 — usePassation : une seule session active par copie", () => {
     await waitFor(() => expect(result.current.copie?.versionReponses).toBe(5))
     expect(result.current.session).toBe("s-a")
   })
+
+  it("changement d'onglet refusé (409 SESSION_REMPLACEE) : verrouille aussitôt l'onglet remplacé", async () => {
+    vi.mocked(signalerChangementOnglet).mockRejectedValueOnce(conflit("SESSION_REMPLACEE"))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.chargement).toBe(false))
+
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true })
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false })
+
+    await waitFor(() => expect(result.current.sessionRemplacee).toBe(true))
+  })
 })

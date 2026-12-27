@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { isAxiosError } from "axios"
 import { api } from "@/lib/axios"
 import { preparerSession, viderSession } from "@/lib/session"
 import type { Role, Utilisateur } from "@/types"
@@ -75,11 +76,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem("user", JSON.stringify(utilisateur))
         setUser(utilisateur)
       })
-      .catch(() => {
+      .catch((err) => {
         if (annule) return
-        localStorage.removeItem("user")
-        localStorage.removeItem("token")
-        setUser(null)
+        // Seul un refus explicite du serveur (401/403) invalide la session ; hors ligne ou erreur 5xx, on garde le cache
+        const statut = isAxiosError(err) ? err.response?.status : undefined
+        if (statut === 401 || statut === 403) {
+          localStorage.removeItem("user")
+          localStorage.removeItem("token")
+          setUser(null)
+        }
       })
       .finally(() => {
         if (!annule) setChargement(false)

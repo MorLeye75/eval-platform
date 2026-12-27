@@ -113,4 +113,14 @@ class ProfilParDefautTest {
                 "--app.frontend-url=https://eval.ept.sn"))
                 .hasMessageContaining("développement");
     }
+
+    @Test
+    @DisplayName("La limite d'envoi multipart est bien configurée sous spring.servlet.multipart (1 Mo)")
+    void multipart_LimiteAUnMo() {
+        ConfigurableEnvironment env = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni",
+                "--spring.mail.host=smtp.example");
+
+        assertThat(env.getProperty("spring.servlet.multipart.max-file-size")).isEqualTo("1MB");
+        assertThat(env.getProperty("spring.servlet.multipart.max-request-size")).isEqualTo("1MB");
+    }
 }

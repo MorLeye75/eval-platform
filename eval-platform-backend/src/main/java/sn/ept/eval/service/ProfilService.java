@@ -16,7 +16,6 @@ import sn.ept.eval.security.jwt.JwtUtils;
 import sn.ept.eval.security.services.TentativesConnexionService;
 import sn.ept.eval.security.services.UserDetailsImpl;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
@@ -28,9 +27,6 @@ import java.time.LocalDateTime;
 public class ProfilService {
 
     private static final Logger log = LoggerFactory.getLogger(ProfilService.class);
-
-    /** BCrypt ignore tout ce qui dépasse 72 octets (et Spring Security refuse un tel mot de passe). */
-    static final int OCTETS_MAX_BCRYPT = 72;
 
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;

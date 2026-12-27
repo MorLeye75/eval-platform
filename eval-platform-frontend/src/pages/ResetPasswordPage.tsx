@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { useParams, useNavigate, Link } from "react-router-dom"
+import { useLocation, useParams, useNavigate, Link } from "react-router-dom"
 import { isAxiosError } from "axios"
 import { reinitialiserMotDePasse } from "@/lib/motDePasseOublie"
 import { messageErreur } from "@/lib/passation"
@@ -20,16 +20,24 @@ import {
 const LONGUEUR_MIN = 10
 
 /** Jeton du fragment (`/reset-password#…`) ; l'ancien chemin `/reset-password/:token` reste accepté. */
-function jetonDuLien(tokenChemin: string | undefined) {
-  const fragment = window.location.hash.replace(/^#/, "").trim()
+function jetonDuLien(hash: string, tokenChemin: string | undefined) {
+  const fragment = (hash || window.location.hash).replace(/^#/, "").trim()
   if (fragment) return fragment
   return tokenChemin?.trim() || null
 }
 
 export default function ResetPasswordPage() {
   const { token: tokenChemin } = useParams<{ token: string }>()
-  const token = jetonDuLien(tokenChemin)
+  const { hash } = useLocation()
+  const [token] = useState(() => jetonDuLien(hash, tokenChemin))
   const navigate = useNavigate()
+
+  // Efface le fragment de l'URL dès lecture pour ne pas laisser le jeton dans l'historique (poste partagé)
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search)
+    }
+  }, [])
 
   const [motDePasse, setMotDePasse] = useState("")
   const [confirmation, setConfirmation] = useState("")

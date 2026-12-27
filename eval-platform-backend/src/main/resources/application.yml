@@ -6,13 +6,14 @@ server:
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   servlet:
     context-path: /api
-    multipart:
-      max-file-size: 1MB
-      max-request-size: 1MB
 
 spring:
   application:
     name: eval-backend
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1MB
   # Fichier .env local (ignoré par git), s'il existe dans le dossier de lancement : clé d'API du modèle, etc.
   # Les valeurs de l'environnement restent prioritaires ; sans fichier, rien ne change (CI, production).
   config:
