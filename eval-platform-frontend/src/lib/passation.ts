@@ -86,35 +86,23 @@ export async function questionQuizSuivante(soumissionId: number, indexActuel: nu
 }
 
 /** V2 : texte collé venu de l'extérieur de l'épreuve. Seulement sa longueur et la question, jamais le texte. */
-export async function signalerCollage(
-  soumissionId: number,
-  longueur: number,
-  questionId: number | null,
-  session?: string | null
-) {
-  await api.post(
-    `/soumissions/${soumissionId}/signalements`,
-    { type: "COLLAGE_EXTERNE", longueur, questionId },
-    avecSession(session)
-  )
+export async function signalerCollage(soumissionId: number, longueur: number, questionId: number | null) {
+  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "COLLAGE_EXTERNE", longueur, questionId })
 }
 
 /** V2 : second écran branché (navigateurs qui l'indiquent). */
-export async function signalerEcranEtendu(soumissionId: number, session?: string | null) {
-  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "ECRAN_ETENDU" }, avecSession(session))
+export async function signalerEcranEtendu(soumissionId: number) {
+  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "ECRAN_ETENDU" })
 }
 
 /** Revue : plein écran exigé mais impossible sur cet appareil ; l'étudiant compose sans, l'enseignant est prévenu. */
-export async function signalerPleinEcranImpossible(soumissionId: number, session?: string | null) {
-  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "PLEIN_ECRAN_IMPOSSIBLE" }, avecSession(session))
+export async function signalerPleinEcranImpossible(soumissionId: number) {
+  await api.post(`/soumissions/${soumissionId}/signalements`, { type: "PLEIN_ECRAN_IMPOSSIBLE" })
 }
 
 /** Anti-triche : signale une sortie de la page ; renvoie le nombre de sorties enregistrées par le serveur. */
-export async function signalerChangementOnglet(soumissionId: number, session?: string | null) {
-  const url = `/soumissions/${soumissionId}/changement-onglet`
-  const { data } = session
-    ? await api.post<{ nbChangementsOnglet: number }>(url, undefined, avecSession(session))
-    : await api.post<{ nbChangementsOnglet: number }>(url)
+export async function signalerChangementOnglet(soumissionId: number) {
+  const { data } = await api.post<{ nbChangementsOnglet: number }>(`/soumissions/${soumissionId}/changement-onglet`)
   return data.nbChangementsOnglet
 }
 

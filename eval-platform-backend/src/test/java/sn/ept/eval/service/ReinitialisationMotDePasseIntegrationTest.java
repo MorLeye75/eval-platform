@@ -178,8 +178,8 @@ class ReinitialisationMotDePasseIntegrationTest {
         ArgumentCaptor<String> lien = ArgumentCaptor.forClass(String.class);
         verify(envoiEmail, org.mockito.Mockito.atLeastOnce()).envoyerLienReinitialisation(eq(email), eq("Awa"), lien.capture());
         String dernier = lien.getValue();
-        assertThat(dernier).startsWith("https://eval.example/reset-password#");
-        return dernier.substring("https://eval.example/reset-password#".length());
+        assertThat(dernier).startsWith("https://eval.example/reset-password/");
+        return dernier.substring("https://eval.example/reset-password/".length());
     }
 
     private ResultActions connexion(String motDePasse) throws Exception {

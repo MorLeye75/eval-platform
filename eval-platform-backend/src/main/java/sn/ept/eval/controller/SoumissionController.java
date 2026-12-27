@@ -207,9 +207,8 @@ public class SoumissionController {
     @PreAuthorize("hasRole('ETUDIANT')")
     public ResponseEntity<Map<String, Object>> signalerChangementOnglet(
             @PathVariable Long id,
-            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        int nb = antiTricheService.enregistrerChangementOnglet(id, authentication.getName(), session);
+        int nb = antiTricheService.enregistrerChangementOnglet(id, authentication.getName());
         // Compteur du serveur : le front l'affiche tel quel (il survit à un rechargement de la page)
         return ResponseEntity.ok(Map.of("message", "Événement enregistré.", "nbChangementsOnglet", nb));
     }
@@ -222,9 +221,8 @@ public class SoumissionController {
     public ResponseEntity<Map<String, Object>> signaler(
             @PathVariable Long id,
             @Valid @RequestBody SignalementRequest request,
-            @RequestHeader(value = EN_TETE_SESSION, required = false) String session,
             Authentication authentication) {
-        return ResponseEntity.ok(Map.of("signale", antiTricheService.signaler(id, request, authentication.getName(), session)));
+        return ResponseEntity.ok(Map.of("signale", antiTricheService.signaler(id, request, authentication.getName())));
     }
 
     /**

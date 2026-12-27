@@ -17,18 +17,10 @@ import {
   ShieldCheck,
 } from "lucide-react"
 
-const LONGUEUR_MIN = 10
-
-/** Jeton du fragment (`/reset-password#…`) ; l'ancien chemin `/reset-password/:token` reste accepté. */
-function jetonDuLien(tokenChemin: string | undefined) {
-  const fragment = window.location.hash.replace(/^#/, "").trim()
-  if (fragment) return fragment
-  return tokenChemin?.trim() || null
-}
+const LONGUEUR_MIN = 8
 
 export default function ResetPasswordPage() {
-  const { token: tokenChemin } = useParams<{ token: string }>()
-  const token = jetonDuLien(tokenChemin)
+  const { token } = useParams<{ token: string }>()
   const navigate = useNavigate()
 
   const [motDePasse, setMotDePasse] = useState("")
@@ -49,7 +41,7 @@ export default function ResetPasswordPage() {
   // Règles de validation affichées à l'utilisateur
   const regles = [
     { libelle: `Au moins ${LONGUEUR_MIN} caractères`, valide: motDePasse.length >= LONGUEUR_MIN },
-    { libelle: "Une lettre", valide: /\p{L}/u.test(motDePasse) },
+    { libelle: "Une lettre majuscule", valide: /[A-Z]/.test(motDePasse) },
     { libelle: "Un chiffre", valide: /[0-9]/.test(motDePasse) },
   ]
 

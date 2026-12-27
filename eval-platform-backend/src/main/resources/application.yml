@@ -6,9 +6,6 @@ server:
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   servlet:
     context-path: /api
-    multipart:
-      max-file-size: 1MB
-      max-request-size: 1MB
 
 spring:
   application:
@@ -54,19 +51,13 @@ jwt:
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
 
-# Mot de passe oublié : adresse du front dans le lien envoyé par e-mail (FRONTEND_URL/reset-password#<jeton>).
-# Le jeton est dans le fragment : il n'est pas envoyé dans Referer ni journalisé par le serveur du front.
+# Mot de passe oublié : adresse du front dans le lien envoyé par e-mail (FRONTEND_URL/reset-password/<jeton>).
 # Envoi SMTP seulement si SPRING_MAIL_HOST est défini (avec SPRING_MAIL_PORT, SPRING_MAIL_USERNAME,
-# SPRING_MAIL_PASSWORD, SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true...). Hors développement,
-# SPRING_MAIL_HOST est obligatoire : sans lui, les liens iraient dans les journaux et donneraient accès aux comptes.
+# SPRING_MAIL_PASSWORD, SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true...) ; sans lui, le lien est écrit
+# dans les logs (démonstration locale uniquement : en production, le lien donne accès au compte).
 # spring.mail.host n'est volontairement pas déclaré ici : une valeur vide suffirait à activer l'envoi SMTP.
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
-  admin:
-    email: ${ADMIN_EMAIL:}
-    mot-de-passe: ${ADMIN_MOT_DE_PASSE:}
-    nom: ${ADMIN_NOM:Administrateur}
-    prenom: ${ADMIN_PRENOM:EPT}
   mail:
     expediteur: ${MAIL_EXPEDITEUR:no-reply@ept.sn}
     # Nom annoncé au serveur SMTP (EHLO). Sans lui, Java annonce parfois une adresse IP nue, que les serveurs stricts

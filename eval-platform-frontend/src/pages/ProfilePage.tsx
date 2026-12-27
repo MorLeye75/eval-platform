@@ -23,8 +23,8 @@ const ROLE_CLS: Record<Role, string> = {
   ADMIN:      "bg-purple-500/10 text-purple-700 border-purple-500/20",
 }
 
-/** Même règle que le serveur : 10 caractères au moins, une lettre et un chiffre, 72 octets au plus (BCrypt). */
-const LONGUEUR_MIN = 10
+/** Longueur minimale, vérifiée aussi par le serveur (qui limite en plus à 72 octets, la limite de BCrypt). */
+const LONGUEUR_MIN = 8
 
 interface MdpForm {
   actuel: string
@@ -68,10 +68,6 @@ export default function ProfilePage() {
     }
     if (mdp.nouveau.length < LONGUEUR_MIN) {
       setErrorMdp(`Le mot de passe doit contenir au moins ${LONGUEUR_MIN} caractères.`)
-      return
-    }
-    if (!/\p{L}/u.test(mdp.nouveau) || !/\d/.test(mdp.nouveau)) {
-      setErrorMdp("Le mot de passe doit contenir au moins une lettre et un chiffre.")
       return
     }
     setSavingMdp(true)
@@ -209,7 +205,7 @@ export default function ProfilePage() {
           )}
 
           <p className="text-[11px] text-muted-foreground">
-            Minimum {LONGUEUR_MIN} caractères, avec au moins une lettre et un chiffre.
+            Minimum {LONGUEUR_MIN} caractères. Utilisez un mélange de lettres, chiffres et symboles.
           </p>
 
           <div className="flex items-center gap-3">

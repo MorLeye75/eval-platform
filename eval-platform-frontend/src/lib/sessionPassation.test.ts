@@ -70,15 +70,13 @@ describe("V2 — signalements anti-triche (jamais le texte collé)", () => {
 
   it("collage : seulement la longueur et la question", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { signale: true } })
-    await signalerCollage(9, 240, 31, "s-3")
-    expect(api.post).toHaveBeenCalledWith("/soumissions/9/signalements", { type: "COLLAGE_EXTERNE", longueur: 240, questionId: 31 },
-      { headers: { "X-Session-Passation": "s-3" } })
+    await signalerCollage(9, 240, 31)
+    expect(api.post).toHaveBeenCalledWith("/soumissions/9/signalements", { type: "COLLAGE_EXTERNE", longueur: 240, questionId: 31 })
   })
 
   it("écran étendu", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { signale: true } })
-    await signalerEcranEtendu(9, "s-3")
-    expect(api.post).toHaveBeenCalledWith("/soumissions/9/signalements", { type: "ECRAN_ETENDU" },
-      { headers: { "X-Session-Passation": "s-3" } })
+    await signalerEcranEtendu(9)
+    expect(api.post).toHaveBeenCalledWith("/soumissions/9/signalements", { type: "ECRAN_ETENDU" })
   })
 })

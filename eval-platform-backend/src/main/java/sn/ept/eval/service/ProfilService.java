@@ -78,7 +78,10 @@ public class ProfilService {
         // Mot de passe actuel juste : l'essai n'est pas un échec, même si le nouveau est refusé ci-dessous
         tentativesConnexionService.reinitialiser(email, ip);
         String nouveau = demande.nouveauMotDePasse();
-        PolitiqueMotDePasse.verifier(nouveau);
+        if (nouveau.getBytes(StandardCharsets.UTF_8).length > OCTETS_MAX_BCRYPT) {
+            throw new IllegalArgumentException("Le nouveau mot de passe est trop long (72 octets au plus ; "
+                    + "un caractère accentué en compte deux).");
+        }
         if (nouveau.equals(demande.motDePasseActuel())) {
             throw new IllegalArgumentException("Le nouveau mot de passe doit être différent de l'actuel.");
         }

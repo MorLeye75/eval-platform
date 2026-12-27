@@ -40,7 +40,7 @@ flowchart LR
     IA["Modèle de langage<br/>Groq, ou hébergé à l'école<br/>(vLLM, Ollama)"]
     M["SMTP de l'établissement"]
 
-    F -- "HTTPS, JSON, cookie de session" --> B
+    F -- "HTTPS, JSON" --> B
     B --> D
     B -- "exécution du code" --> J
     B -- "propositions de note" --> IA
@@ -106,7 +106,7 @@ dépend jamais d'un service externe : si Judge0 ou le modèle d'IA est indisponi
 
 | Couche | Technologies |
 | :-- | :-- |
-| Serveur | Java 21, Spring Boot 3.5, Spring Security (JWT, cookie HttpOnly pour le navigateur), Spring Data JPA / Hibernate, Flyway, OpenAPI (Swagger UI) |
+| Serveur | Java 21, Spring Boot 3.5, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway, OpenAPI (Swagger UI) |
 | Interface | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, éditeur Monaco |
 | Base de données | PostgreSQL 16 (H2 en mémoire pour le développement rapide) |
 | Exécution du code | Judge0, sur un hôte à part |
@@ -157,8 +157,8 @@ et [`deploy/ia/README.md`](deploy/ia/README.md).
 
 | Niveau | Outils | Volume | Ce qui est vérifié |
 | :-- | :-- | :-- | :-- |
-| Serveur | JUnit 5, Spring Boot Test, Testcontainers | 515 tests, 94 % des lignes couvertes | règles métier, sécurité, concurrence, migrations sur une vraie base PostgreSQL |
-| Interface | Vitest, Testing Library | 442 tests, 83 % des lignes couvertes | écrans, formulaires, sauvegarde hors ligne, cas d'erreur |
+| Serveur | JUnit 5, Spring Boot Test, Testcontainers | 504 tests, 94 % des lignes couvertes | règles métier, sécurité, concurrence, migrations sur une vraie base PostgreSQL |
+| Interface | Vitest, Testing Library | 441 tests, 83 % des lignes couvertes | écrans, formulaires, sauvegarde hors ligne, cas d'erreur |
 | Bout en bout | Playwright, axe-core | 26 scénarios | parcours complets contre le vrai serveur, accessibilité WCAG 2.1 AA, affichage sur téléphone |
 | Contrat de l'API | Collection Postman | 105 requêtes, 150 assertions | les trois rôles, DS-01 à DS-21 |
 | Charge | [`docs/tests-charge`](docs/tests-charge/README.md) | 120 étudiants en même temps | aucune erreur, médiane de 63 ms, 99,9 % des requêtes sous 500 ms |
@@ -171,8 +171,8 @@ cd eval-platform-frontend && npm run test:e2e    # bout en bout (jar du serveur 
 
 L'intégration continue (GitHub Actions) rejoue à chaque modification les tests du serveur, l'analyse statique, les
 tests et la construction de l'interface, la collection Postman contre un serveur démarré, et les parcours de bout en
-bout. Nombre de tests mesuré le 27 décembre 2026 ; couverture mesurée le 5 décembre 2026. La collection Postman
-compte 105 requêtes et 150 assertions.
+bout. Chiffres des tests et de la couverture mesurés le 5 décembre 2026 ; la collection Postman a été complétée le
+6 décembre.
 
 ---
 
@@ -184,7 +184,7 @@ compte 105 requêtes et 150 assertions.
 | [`eval-platform-frontend/README.md`](eval-platform-frontend/README.md) | écrans, API utilisées, règles de la passation |
 | [`docs/diagrammes-sequence/`](docs/diagrammes-sequence/README.md) | un diagramme de séquence PlantUML par fonctionnalité (DS-01 à DS-21), alignés sur le code |
 | [`docs/strategie-deploiement.md`](docs/strategie-deploiement.md) | architecture cible, choix, étapes, sécurité, sauvegardes, risques |
-| [`deploy/`](deploy/) | installation de Judge0, du modèle d'IA hébergé, des sauvegardes PostgreSQL et de nginx |
+| [`deploy/`](deploy/) | installation de Judge0, du modèle d'IA hébergé et des sauvegardes PostgreSQL |
 | [`docs/tests-charge/`](docs/tests-charge/README.md) | test de charge de la passation et résultats |
 | [`docs/demo/`](docs/demo/README.md) | jeu de démonstration, parcours à l'écran, plan de présentation |
 | [`docs/Plateforme_Evaluation_Postman_Collection.json`](docs/Plateforme_Evaluation_Postman_Collection.json) | collection Postman de l'API |

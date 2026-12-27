@@ -56,8 +56,7 @@ const StatistiquesGlobales = lazy(() => import("@/pages/admin/StatistiquesGlobal
 const ParametresSysteme = lazy(() => import("@/pages/admin/ParametresSysteme"))
 
 function IndexRedirect() {
-  const { user, isAuthenticated, chargement } = useAuth()
-  if (chargement) return <PageLoader />
+  const { user, isAuthenticated } = useAuth()
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />
   return <Navigate to={accueilPour(user.role)} replace />
 }

@@ -117,7 +117,7 @@ describe("usePassation : soumission (DS-01)", () => {
     })
     Object.defineProperty(document, "hidden", { configurable: true, get: () => false })
 
-    expect(signalerChangementOnglet).toHaveBeenCalledWith(12, null)
+    expect(signalerChangementOnglet).toHaveBeenCalledWith(12)
     await waitFor(() => expect(result.current.changementsOnglet).toBe(3)) // valeur du serveur
   })
 })

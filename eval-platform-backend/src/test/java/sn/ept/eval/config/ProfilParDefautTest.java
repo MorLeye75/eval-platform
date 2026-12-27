@@ -44,7 +44,6 @@ class ProfilParDefautTest {
         assumeTrue(System.getenv("SPRING_PROFILES_ACTIVE") == null, "SPRING_PROFILES_ACTIVE défini sur ce poste");
         assumeTrue(System.getenv("JWT_SECRET") == null, "JWT_SECRET défini sur ce poste");
         assumeTrue(System.getenv("DB_PASSWORD") == null, "DB_PASSWORD défini sur ce poste");
-        assumeTrue(System.getenv("SPRING_MAIL_HOST") == null, "SPRING_MAIL_HOST défini sur ce poste");
     }
 
     @Test
@@ -60,8 +59,7 @@ class ProfilParDefautTest {
     @Test
     @DisplayName("Sans SPRING_PROFILES_ACTIVE, aucun profil n'est actif et aucun secret JWT n'est fourni")
     void sansProfil_NiDevNiSecret() {
-        ConfigurableEnvironment env = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni",
-                "--spring.mail.host=smtp.example");
+        ConfigurableEnvironment env = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni");
 
         assertThat(env.getActiveProfiles()).isEmpty();
         assertThatThrownBy(() -> env.getRequiredProperty("jwt.secret"))
@@ -80,8 +78,7 @@ class ProfilParDefautTest {
     @Test
     @DisplayName("Sans profil, la documentation Swagger / OpenAPI est désactivée ; en dev elle est active")
     void swagger_DesactiveHorsDev() {
-        ConfigurableEnvironment prod = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni",
-                "--spring.mail.host=smtp.example");
+        ConfigurableEnvironment prod = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni");
         assertThat(prod.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
         assertThat(prod.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");
 
@@ -93,24 +90,8 @@ class ProfilParDefautTest {
     @Test
     @DisplayName("Les origines CORS se règlent par la configuration (CORS_ALLOWED_ORIGINS)")
     void cors_Configurable() {
-        ConfigurableEnvironment env = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni",
-                "--spring.mail.host=smtp.example");
+        ConfigurableEnvironment env = environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni");
 
         assertThat(env.getProperty("cors.allowed-origins")).isEqualTo("http://localhost:5173,http://127.0.0.1:5173");
-    }
-
-    @Test
-    @DisplayName("Sans profil ni SMTP, le démarrage est refusé : les liens de réinitialisation ne doivent pas aller dans les journaux")
-    void sansProfil_SansSmtp_DemarrageRefuse() {
-        assertThatThrownBy(() -> environnement(CONFIG_PRINCIPALE, "--spring.datasource.password=fourni"))
-                .hasMessageContaining("SMTP");
-    }
-
-    @Test
-    @DisplayName("Le profil de développement refuse une adresse publique du front")
-    void profilDev_AdressePublique_Refuse() {
-        assertThatThrownBy(() -> environnement(CONFIG_PRINCIPALE, "--spring.profiles.active=dev",
-                "--app.frontend-url=https://eval.ept.sn"))
-                .hasMessageContaining("développement");
     }
 }

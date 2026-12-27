@@ -182,12 +182,9 @@ class PublicationResultatsIntegrationTest {
 
         mockMvc.perform(put("/enseignant/evaluations/" + evaluationId + "/resultats/programmation").header("Authorization", prof)
                         .contentType(MediaType.APPLICATION_JSON).content(corpsProgrammation(date)))
-                .andExpect(status().isOk())
-                .andExpect(result -> assertThat(LocalDateTime.parse(JsonPath.read(
-                        result.getResponse().getContentAsString(), "$.publicationPrevueLe"))).isEqualTo(date));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.publicationPrevueLe").value(date.toString()));
         mockMvc.perform(get("/enseignant/evaluations/" + evaluationId).header("Authorization", prof))
-                .andExpect(result -> assertThat(LocalDateTime.parse(JsonPath.read(
-                        result.getResponse().getContentAsString(), "$.publicationResultatsPrevueLe"))).isEqualTo(date))
+                .andExpect(jsonPath("$.publicationResultatsPrevueLe").value(date.toString()))
                 .andExpect(jsonPath("$.resultatsPublies").value(false));
 
         // pas encore échue : rien ne se passe

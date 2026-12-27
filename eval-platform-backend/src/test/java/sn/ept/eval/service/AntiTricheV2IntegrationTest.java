@@ -49,7 +49,6 @@ class AntiTricheV2IntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private String jeton;
-    private String sessionCourante;
     private Long evaluationId;
 
     @BeforeEach
@@ -172,13 +171,6 @@ class AntiTricheV2IntegrationTest {
         mockMvc.perform(avecSession(put("/soumissions/" + copieId + "/sauvegarder"), session)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reponses\":[]}"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/soumissions/" + copieId + "/signalements").header("Authorization", jeton)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"ECRAN_ETENDU\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("SESSION_REMPLACEE"));
-        mockMvc.perform(post("/soumissions/" + copieId + "/changement-onglet").header("Authorization", jeton))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("SESSION_REMPLACEE"));
     }
 
     @Test
@@ -222,11 +214,8 @@ class AntiTricheV2IntegrationTest {
     // ------------------------------------------------------------------ outils
 
     private String demarrer(String session) throws Exception {
-        String corps = mockMvc.perform(avecSession(post("/soumissions/evaluations/" + evaluationId + "/demarrer"), session))
+        return mockMvc.perform(avecSession(post("/soumissions/evaluations/" + evaluationId + "/demarrer"), session))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String recue = JsonPath.read(corps, "$.sessionPassation");
-        if (recue != null && !recue.isBlank()) sessionCourante = recue;
-        return corps;
     }
 
     private MockHttpServletRequestBuilder avecSession(MockHttpServletRequestBuilder requete, String session) {
@@ -235,7 +224,7 @@ class AntiTricheV2IntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions signaler(Long copieId, String corps) throws Exception {
-        return mockMvc.perform(avecSession(post("/soumissions/" + copieId + "/signalements"), sessionCourante)
+        return mockMvc.perform(post("/soumissions/" + copieId + "/signalements").header("Authorization", jeton)
                 .contentType(MediaType.APPLICATION_JSON).content(corps)).andExpect(status().isOk());
     }
 

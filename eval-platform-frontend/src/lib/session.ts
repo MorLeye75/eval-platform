@@ -36,7 +36,7 @@ function retirer(stockage: Storage, cle: string) {
 }
 
 /**
- * Efface ce que la session a laissé dans le navigateur : utilisateur, ancien jeton éventuellement resté, brouillon d'évaluation et,
+ * Efface ce que la session a laissé dans le navigateur : jeton, utilisateur, brouillon d'évaluation et,
  * sauf demande contraire, les sauvegardes locales des copies (réponses d'un étudiant).
  *
  * `garderTamponsCopies` : jeton expiré pendant une coupure, par exemple. Les réponses non envoyées

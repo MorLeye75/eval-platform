@@ -107,18 +107,18 @@ class ProfilIntegrationTest {
     void sansJeton_401() throws Exception {
         mockMvc.perform(get("/profil")).andExpect(status().isUnauthorized());
         mockMvc.perform(put("/profil/mot-de-passe").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"motDePasseActuel\":\"a\",\"nouveauMotDePasse\":\"bbbbbbbb1\"}"))
+                .content("{\"motDePasseActuel\":\"a\",\"nouveauMotDePasse\":\"bbbbbbbb\"}"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("Changement réussi : 200 avec un nouveau jeton, la connexion se fait avec le nouveau mot de passe, plus avec l'ancien")
     void changementReussi() throws Exception {
-        changer(bearer(), MOT_DE_PASSE, "nouveauMotDePasse1")
+        changer(bearer(), MOT_DE_PASSE, "nouveauMotDePasse")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isString());
 
-        connexion("nouveauMotDePasse1").andExpect(status().isOk());
+        connexion("nouveauMotDePasse").andExpect(status().isOk());
         connexion(MOT_DE_PASSE).andExpect(status().isUnauthorized());
     }
 
@@ -130,7 +130,7 @@ class ProfilIntegrationTest {
         mockMvc.perform(get("/profil").header("Authorization", autreAppareil)).andExpect(status().isOk());
 
         Thread.sleep(1100); // le jeton est daté à la seconde : un jeton émis dans la même seconde que le changement reste valable
-        String reponse = changer(appareilCourant, MOT_DE_PASSE, "nouveauMotDePasse1")
+        String reponse = changer(appareilCourant, MOT_DE_PASSE, "nouveauMotDePasse")
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String jetonRenvoye = "Bearer " + JsonPath.read(reponse, "$.token");
 
@@ -142,7 +142,7 @@ class ProfilIntegrationTest {
     @Test
     @DisplayName("Mot de passe actuel incorrect : 400 (pas 401, qui déconnecterait), mot de passe inchangé")
     void actuelIncorrect_400() throws Exception {
-        changer(bearer(), "faux", "nouveauMotDePasse1")
+        changer(bearer(), "faux", "nouveauMotDePasse")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", containsString("actuel")));
 
@@ -154,7 +154,6 @@ class ProfilIntegrationTest {
     void nouveauInvalide_400() throws Exception {
         String auth = bearer();
         changer(auth, MOT_DE_PASSE, "court").andExpect(status().isBadRequest());
-        changer(auth, MOT_DE_PASSE, "abcdefghij").andExpect(status().isBadRequest()); // 10 lettres, aucun chiffre
         changer(auth, MOT_DE_PASSE, "é".repeat(40)).andExpect(status().isBadRequest()); // 40 caractères, 80 octets
         changer(auth, MOT_DE_PASSE, MOT_DE_PASSE).andExpect(status().isBadRequest());
 
@@ -166,9 +165,9 @@ class ProfilIntegrationTest {
     void forceBrute_429() throws Exception {
         String auth = bearer();
         for (int i = 0; i < 5; i++) {
-            changer(auth, "faux" + i, "nouveauMotDePasse1").andExpect(status().isBadRequest());
+            changer(auth, "faux" + i, "nouveauMotDePasse").andExpect(status().isBadRequest());
         }
 
-        changer(auth, MOT_DE_PASSE, "nouveauMotDePasse1").andExpect(status().isTooManyRequests());
+        changer(auth, MOT_DE_PASSE, "nouveauMotDePasse").andExpect(status().isTooManyRequests());
     }
 }

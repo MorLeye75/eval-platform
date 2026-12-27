@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +19,6 @@ import sn.ept.eval.dto.auth.LoginRequest;
 import sn.ept.eval.dto.auth.LoginResponse;
 import sn.ept.eval.model.Utilisateur;
 import sn.ept.eval.repository.UtilisateurRepository;
-import sn.ept.eval.security.CookieJeton;
 import sn.ept.eval.security.jwt.JwtUtils;
 import sn.ept.eval.security.services.TentativesConnexionService;
 import sn.ept.eval.security.services.UserDetailsImpl;
@@ -38,17 +36,14 @@ public class AuthController {
     private final JwtUtils jwtUtils;
     private final Clock clock;
     private final TentativesConnexionService tentativesConnexionService;
-    private final CookieJeton cookieJeton;
 
     public AuthController(AuthenticationManager authenticationManager, UtilisateurRepository utilisateurRepository,
-                          JwtUtils jwtUtils, Clock clock, TentativesConnexionService tentativesConnexionService,
-                          CookieJeton cookieJeton) {
+                          JwtUtils jwtUtils, Clock clock, TentativesConnexionService tentativesConnexionService) {
         this.authenticationManager = authenticationManager;
         this.utilisateurRepository = utilisateurRepository;
         this.jwtUtils = jwtUtils;
         this.clock = clock;
         this.tentativesConnexionService = tentativesConnexionService;
-        this.cookieJeton = cookieJeton;
     }
 
     @Operation(
@@ -79,7 +74,7 @@ public class AuthController {
     })
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> authenticateUser(@Valid @RequestBody LoginRequest loginRequest,
-                                                          HttpServletRequest request, HttpServletResponse httpResponse) {
+                                                          HttpServletRequest request) {
         // Adresse de la connexion TCP : derrière un reverse proxy, configurer server.forward-headers-strategy
         // IP du client : derrière un reverse proxy, celle transmise par le proxy si FORWARD_HEADERS_STRATEGY=native
         String ip = request.getRemoteAddr();
@@ -110,8 +105,6 @@ public class AuthController {
         );
 
         response.setMotDePasseProvisoire(userDetails.isMotDePasseProvisoire());
-        // Le navigateur reçoit le jeton dans un cookie HttpOnly ; le corps le renvoie encore pour les clients d'API.
-        cookieJeton.poser(request, httpResponse, jwt);
         return ResponseEntity.ok(response);
     }
 

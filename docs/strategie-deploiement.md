@@ -38,17 +38,16 @@ un serveur avec GPU (voir `deploy/ia`). Seul nginx est joignable de l'extérieur
 1. **Construire** depuis la branche principale, CI verte : le `.jar` du backend et le build statique du frontend.
 2. **Préparer le serveur** : Java 21, PostgreSQL, nginx ; une base et un utilisateur dédiés.
 3. **Configurer** par variables d'environnement, dans un seul fichier protégé : secrets de la base et des jetons,
-   adresse publique, SMTP, Judge0, IA, et `SERVER_ADDRESS=127.0.0.1` pour que le backend n'écoute que la machine.
-   Sans secret, sans SMTP, ou avec un secret trop court, le backend refuse de démarrer. Les profils `dev` et
-   `h2-dev` refusent une adresse publique.
+   adresse publique, SMTP, Judge0, IA. Sans secret, ou avec un secret trop court, le backend refuse de démarrer.
 4. **Démarrer** le backend (les migrations s'appliquent), servir le frontend par nginx, activer HTTPS.
 5. **Installer Judge0** sur l'hôte interne (`deploy/judge0/README.md`, section « Mise en production ») et vérifier une
    exécution (`verifier.sh`) ; si l'école héberge l'IA, démarrer le modèle (`deploy/ia`) et le vérifier
    (`ModeleReelIntegrationTest`).
-6. **Créer le premier administrateur** : en production, aucun compte de démonstration n'existe. Au démarrage,
-   s'il n'y a aucun administrateur actif, `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE` créent ce compte avec un mot de
-   passe provisoire, à changer à la première connexion. Les variables peuvent ensuite être retirées.
-   L'administrateur crée ensuite les promotions, importe les étudiants (CSV) et crée les enseignants.
+6. **Créer le premier administrateur** : en production, aucun compte de démonstration n'existe, et seul un
+   administrateur peut créer des comptes. **Prérequis à traiter avant un vrai déploiement** : un moyen de créer ce
+   premier compte (par exemple au premier démarrage, depuis deux variables d'environnement, avec un mot de passe
+   provisoire à changer à la première connexion). L'administrateur crée ensuite les promotions, importe les
+   étudiants (CSV) et crée les enseignants.
 7. **Vérifier** : page de connexion en HTTPS, e-mail de réinitialisation reçu, une épreuve d'essai de bout en bout.
 
 Toutes les variables sont décrites dans `eval-platform-backend/README.md`.
@@ -60,15 +59,6 @@ Toutes les variables sont décrites dans `eval-platform-backend/README.md`.
 - `FORWARD_HEADERS_STRATEGY=native` derrière nginx, pour que la limite des tentatives de connexion voie la vraie
   adresse des clients.
 - Swagger et les comptes de démonstration sont désactivés hors développement.
-- Le navigateur garde le jeton dans un cookie HttpOnly `eval_jeton` (`SameSite=Lax`, `Secure` en HTTPS). Les
-  mutations authentifiées par ce cookie exigent `X-Requested-With: eval-platform`. La connexion et la
-  réinitialisation restent publiques même si ce cookie est déjà présent. Les clients d'API continuent
-  d'envoyer `Authorization: Bearer`.
-- nginx (`deploy/nginx/eval-platform.conf`) ajoute `X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options`
-  et une CSP ; le backend pose les mêmes en-têtes si nginx ne les a pas encore.
-- Un mot de passe choisi a 10 caractères au moins, une lettre et un chiffre. Les demandes de lien de
-  réinitialisation sont plafonnées par compte et par adresse IP. Le lien porte le jeton dans le fragment
-  (`/reset-password#…`), pour qu'il n'apparaisse pas dans les journaux du serveur web.
 
 ## Exploitation
 
@@ -78,9 +68,10 @@ Toutes les variables sont décrites dans `eval-platform-backend/README.md`.
 - **E-mails** (mot de passe oublié) : SMTP de l'établissement par `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (587),
   `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`,
   `MAIL_EXPEDITEUR`, `SMTP_NOM_EHLO` (nom public du serveur) et `FRONTEND_URL` (adresse publique, utilisée dans le
-  lien `FRONTEND_URL/reset-password#<jeton>`). L'envoi réel est vérifié par un test
+  lien). L'envoi réel est vérifié par un test
   contre un vrai serveur SMTP (`EnvoiEmailSmtpReelIntegrationTest`) ; en production, demander un lien pour un compte de
-  test et vérifier sa réception. Hors développement, sans `SPRING_MAIL_HOST`, le backend refuse de démarrer.
+  test et vérifier sa réception. Sans `SPRING_MAIL_HOST`, les liens sont écrits dans le journal : à réserver au
+  développement.
 - **Paramètres métier** (marge de tolérance, seuil de réussite, blocage des connexions, seuil de collage) : modifiables
   par un administrateur dans l'application, avec motif et historique ; pas de redéploiement.
 - **Mises à jour** hors période d'examen : sauvegarde, nouveau `.jar` et nouveau frontend, redémarrage (Flyway applique

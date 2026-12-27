@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sn.ept.eval.dto.auth.MotDePasseOublieRequest;
 import sn.ept.eval.dto.auth.ReinitialisationMotDePasseRequest;
-import sn.ept.eval.service.LimiteDemandesReinitialisation;
 import sn.ept.eval.service.ReinitialisationMotDePasseService;
 
 /** Mot de passe oublié : routes publiques (l'utilisateur n'est pas connecté). */
@@ -26,11 +24,9 @@ import sn.ept.eval.service.ReinitialisationMotDePasseService;
 public class MotDePasseOublieController {
 
     private final ReinitialisationMotDePasseService service;
-    private final LimiteDemandesReinitialisation limite;
 
-    public MotDePasseOublieController(ReinitialisationMotDePasseService service, LimiteDemandesReinitialisation limite) {
+    public MotDePasseOublieController(ReinitialisationMotDePasseService service) {
         this.service = service;
-        this.limite = limite;
     }
 
     @Operation(summary = "Demander un lien de réinitialisation",
@@ -42,8 +38,7 @@ public class MotDePasseOublieController {
                     content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PostMapping("/mot-de-passe-oublie")
-    public ResponseEntity<Void> demander(@Valid @RequestBody MotDePasseOublieRequest demande, HttpServletRequest request) {
-        limite.verifier(request.getRemoteAddr());
+    public ResponseEntity<Void> demander(@Valid @RequestBody MotDePasseOublieRequest demande) {
         service.demander(demande.email());
         return ResponseEntity.accepted().build();
     }

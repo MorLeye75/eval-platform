@@ -22,7 +22,6 @@ import sn.ept.eval.security.jwt.AuthEntryPointJwt;
 import sn.ept.eval.security.jwt.AuthTokenFilter;
 import sn.ept.eval.security.jwt.JwtUtils;
 import sn.ept.eval.security.services.RevocationJetonsService;
-import sn.ept.eval.security.CookieJeton;
 import sn.ept.eval.security.services.UserDetailsServiceImpl;
 
 import java.util.List;
@@ -36,7 +35,6 @@ public class SecurityConfig {
     private final AuthEntryPointJwt unauthorizedHandler;
     private final JwtUtils jwtUtils;
     private final RevocationJetonsService revocationJetonsService;
-    private final CookieJeton cookieJeton;
 
     /** Origines du front autorisées (cors.allowed-origins, variable CORS_ALLOWED_ORIGINS). */
     @Value("${cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
@@ -46,13 +44,8 @@ public class SecurityConfig {
     @Value("${spring.h2.console.enabled:false}")
     private boolean h2ConsoleEnabled;
 
-    /** Swagger UI est une page HTML : la CSP stricte de l'API la bloquerait. */
-    @Value("${springdoc.swagger-ui.enabled:false}")
-    private boolean swaggerEnabled;
-
     public SecurityConfig(UserDetailsServiceImpl userDetailsService, AuthEntryPointJwt unauthorizedHandler, JwtUtils jwtUtils,
-                          RevocationJetonsService revocationJetonsService, CookieJeton cookieJeton) {
-        this.cookieJeton = cookieJeton;
+                          RevocationJetonsService revocationJetonsService) {
         this.revocationJetonsService = revocationJetonsService;
         this.userDetailsService = userDetailsService;
         this.unauthorizedHandler = unauthorizedHandler;
@@ -101,20 +94,8 @@ public class SecurityConfig {
 
         http.authenticationProvider(authenticationProvider());
         // Instancié ici (pas en @Bean) pour éviter son enregistrement en double comme filtre servlet
-        http.addFilterBefore(new AuthTokenFilter(jwtUtils, userDetailsService, revocationJetonsService, cookieJeton),
+        http.addFilterBefore(new AuthTokenFilter(jwtUtils, userDetailsService, revocationJetonsService),
                 UsernamePasswordAuthenticationFilter.class);
-
-        // Défense si nginx n'ajoute pas encore ces en-têtes. La console H2 et Swagger servent des pages.
-        if (!h2ConsoleEnabled) {
-            http.headers(headers -> {
-                headers.frameOptions(frame -> frame.deny());
-                headers.referrerPolicy(referrer -> referrer.policy(
-                        org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER));
-                if (!swaggerEnabled) {
-                    headers.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"));
-                }
-            });
-        }
 
         return http.build();
     }

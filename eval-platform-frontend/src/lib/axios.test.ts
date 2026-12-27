@@ -19,8 +19,6 @@ describe("client HTTP", () => {
   it("une requête figée échoue au bout de 15 s au lieu d'attendre indéfiniment", () => {
     expect(DELAI_MAX_REQUETE_MS).toBe(15_000)
     expect(api.defaults.timeout).toBe(DELAI_MAX_REQUETE_MS)
-    expect(api.defaults.withCredentials).toBe(true)
-    expect(api.defaults.headers.common["X-Requested-With"] ?? api.defaults.headers["X-Requested-With"]).toBe("eval-platform")
   })
 })
 

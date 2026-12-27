@@ -1,7 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom"
 import { useAuth, type Role } from "@/context/AuthContext"
 import { accueilPour } from "@/lib/roles"
-import { PageLoader } from "@/components/PageLoader"
 
 export function ProtectedRoute({
   children,
@@ -10,11 +9,8 @@ export function ProtectedRoute({
   children: React.ReactNode
   allowedRoles: Role[]
 }) {
-  const { user, isAuthenticated, chargement } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const { pathname } = useLocation()
-
-  // Cookie HttpOnly : on attend la revalidation serveur avant de renvoyer vers la connexion
-  if (chargement) return <PageLoader />
 
   // Pas connecté → direction login
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />

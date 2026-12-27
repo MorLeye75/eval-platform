@@ -264,7 +264,7 @@ export function usePassation<T>({
     enabled: pret && enCours && !soumissionEnCours && !sessionRemplacee,
     onTabSwitch: () => {
       if (!copie) return
-      signalerChangementOnglet(copie.id, session)
+      signalerChangementOnglet(copie.id)
         .then(setChangementsOnglet)
         .catch(() => {
           // réseau absent : la sortie reste affichée localement, le serveur ne l'aura pas comptée
@@ -281,16 +281,16 @@ export function usePassation<T>({
     // Sortie du plein écran : comptée comme un changement d'onglet (même compteur, mêmes seuils d'alerte)
     onSortiePleinEcran: () => {
       if (!copie) return
-      signalerChangementOnglet(copie.id, session).then(setChangementsOnglet).catch(() => {})
+      signalerChangementOnglet(copie.id).then(setChangementsOnglet).catch(() => {})
     },
     onCollageExterne: (longueur, questionId) => {
-      if (copie) signalerCollage(copie.id, longueur, questionId, session).catch(() => {})
+      if (copie) signalerCollage(copie.id, longueur, questionId).catch(() => {})
     },
     onEcranEtendu: () => {
-      if (copie) signalerEcranEtendu(copie.id, session).catch(() => {})
+      if (copie) signalerEcranEtendu(copie.id).catch(() => {})
     },
     onPleinEcranImpossible: () => {
-      if (copie) signalerPleinEcranImpossible(copie.id, session).catch(() => {})
+      if (copie) signalerPleinEcranImpossible(copie.id).catch(() => {})
     },
   })
 

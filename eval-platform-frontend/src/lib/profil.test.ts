@@ -11,19 +11,21 @@ describe("changement de son mot de passe", () => {
     localStorage.clear()
   })
 
-  it("appelle le serveur ; le nouveau cookie de session est posé par la réponse, pas dans le navigateur", async () => {
+  it("le jeton renvoyé remplace l'ancien : le serveur a révoqué les jetons émis avant le changement", async () => {
+    localStorage.setItem("token", "ancien")
     vi.mocked(api.put).mockResolvedValue({ data: { token: "nouveau" } })
 
-    await changerMotDePasse("actuel", "nouveauMotDePasse1")
+    await changerMotDePasse("actuel", "nouveauMotDePasse")
 
-    expect(api.put).toHaveBeenCalledWith("/profil/mot-de-passe", { motDePasseActuel: "actuel", nouveauMotDePasse: "nouveauMotDePasse1" })
-    expect(localStorage.getItem("token")).toBeNull()
+    expect(api.put).toHaveBeenCalledWith("/profil/mot-de-passe", { motDePasseActuel: "actuel", nouveauMotDePasse: "nouveauMotDePasse" })
+    expect(localStorage.getItem("token")).toBe("nouveau")
   })
 
-  it("refus du serveur : rien n'est enregistré dans le navigateur", async () => {
+  it("refus du serveur : l'ancien jeton est conservé", async () => {
+    localStorage.setItem("token", "ancien")
     vi.mocked(api.put).mockRejectedValue(new Error("400"))
 
-    await expect(changerMotDePasse("faux", "nouveauMotDePasse1")).rejects.toThrow()
-    expect(localStorage.getItem("token")).toBeNull()
+    await expect(changerMotDePasse("faux", "nouveauMotDePasse")).rejects.toThrow()
+    expect(localStorage.getItem("token")).toBe("ancien")
   })
 })

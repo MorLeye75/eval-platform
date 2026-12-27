@@ -85,8 +85,7 @@ public class ReinitialisationMotDePasseService {
 
         String destinataire = u.getEmail();
         String prenom = u.getPrenom();
-        // Fragment : le jeton n'est pas envoyé dans l'en-tête Referer ni journalisé par le serveur du front.
-        String lien = frontendUrl + "/reset-password#" + jeton;
+        String lien = frontendUrl + "/reset-password/" + jeton;
         // Après la validation : jamais d'e-mail pour un lien qui n'aurait pas été enregistré
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -99,7 +98,10 @@ public class ReinitialisationMotDePasseService {
 
     @Transactional
     public void reinitialiser(String jeton, String nouveauMotDePasse) {
-        PolitiqueMotDePasse.verifier(nouveauMotDePasse);
+        if (nouveauMotDePasse.getBytes(StandardCharsets.UTF_8).length > ProfilService.OCTETS_MAX_BCRYPT) {
+            throw new IllegalArgumentException("Le nouveau mot de passe est trop long (72 octets au plus ; "
+                    + "un caractère accentué en compte deux).");
+        }
         LocalDateTime maintenant = LocalDateTime.now(clock);
         JetonReinitialisation lien = jetonRepository.findByEmpreinteForUpdate(empreinte(jeton))
                 .filter(j -> j.estUtilisable(maintenant))

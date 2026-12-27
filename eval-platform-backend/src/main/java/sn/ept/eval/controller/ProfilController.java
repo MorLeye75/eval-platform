@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.Authentication;
@@ -19,7 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 import sn.ept.eval.dto.profil.ChangementMotDePasseRequest;
 import sn.ept.eval.dto.profil.ChangementMotDePasseResponse;
 import sn.ept.eval.dto.profil.ProfilResponse;
-import sn.ept.eval.security.CookieJeton;
 import sn.ept.eval.service.ProfilService;
 
 /** Profil de l'utilisateur connecté, quel que soit son rôle. */
@@ -29,11 +27,9 @@ import sn.ept.eval.service.ProfilService;
 public class ProfilController {
 
     private final ProfilService profilService;
-    private final CookieJeton cookieJeton;
 
-    public ProfilController(ProfilService profilService, CookieJeton cookieJeton) {
+    public ProfilController(ProfilService profilService) {
         this.profilService = profilService;
-        this.cookieJeton = cookieJeton;
     }
 
     @Operation(summary = "Consulter son profil",
@@ -58,11 +54,8 @@ public class ProfilController {
     })
     @PutMapping("/mot-de-passe")
     public ChangementMotDePasseResponse changerMotDePasse(@Valid @RequestBody ChangementMotDePasseRequest demande,
-                                                          Authentication authentication, HttpServletRequest request,
-                                                          HttpServletResponse response) {
+                                                          Authentication authentication, HttpServletRequest request) {
         // IP du client : derrière un reverse proxy, celle transmise par le proxy si FORWARD_HEADERS_STRATEGY=native
-        ChangementMotDePasseResponse resultat = profilService.changerMotDePasse(authentication.getName(), demande, request.getRemoteAddr());
-        cookieJeton.poser(request, response, resultat.token());
-        return resultat;
+        return profilService.changerMotDePasse(authentication.getName(), demande, request.getRemoteAddr());
     }
 }

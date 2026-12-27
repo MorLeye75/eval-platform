@@ -54,7 +54,7 @@ pour le prouver, et celui du QCM vérifie qu'une épreuve sans code ne télécha
 
 | Écran | Source des données |
 |---|---|
-| Connexion, session (`/auth/me`) | API ; le jeton voyage dans le cookie HttpOnly `eval_jeton`, jamais dans le `localStorage` ; chaque requête envoie `X-Requested-With: eval-platform` |
+| Connexion, session (`/auth/me`) | API |
 | Espace étudiant : accueil, liste et détail des évaluations | API (`GET /etudiant/evaluations`, `GET /etudiant/performances`) |
 | Passation : QCM, question ouverte, code, épreuve mixte (écran unique) | API : démarrage, sauvegarde automatique, anti-triche, remise |
 | Quiz chronométré | API : question en cours et temps imposés par le serveur (`POST /soumissions/{id}/quiz/suivante`) |
@@ -76,7 +76,7 @@ pour le prouver, et celui du QCM vérifie qu'une épreuve sans code ne télécha
 | Enseignant : tableau de bord | synthèse des API existantes (évaluations, corrections IA), sans route dédiée |
 | Administrateur : tableau de bord, supervision globale (relue toutes les 30 s), statistiques globales | API (`GET /admin/tableau-de-bord`, `/admin/supervision`, `/admin/statistiques`) |
 | Administrateur : paramètres système | API (`GET /admin/configuration`) : configuration réellement appliquée, avec la source de chaque valeur, jamais un secret ; V2 : les réglages modifiables (délai de réclamation, seuil de collage…) se changent entre leurs bornes avec un motif obligatoire (`PUT /admin/configuration/parametres/{cle}`), historique des changements (`GET /admin/configuration/historique`) |
-| Mot de passe oublié (`/forgot-password`, `/reset-password#jeton`, ancien `/reset-password/:token`) | API (`POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe`) : lien à usage unique envoyé par e-mail ; même réponse que l'adresse existe ou non ; le nouveau mot de passe a 10 caractères au moins, une lettre et un chiffre |
+| Mot de passe oublié (`/forgot-password`, `/reset-password/:token`) | API (`POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe`) : lien à usage unique envoyé par e-mail ; même réponse que l'adresse existe ou non |
 | Étudiant : réclamation sur une question de sa copie (`ReclamationQuestion`, dans le détail des résultats) | API (`POST /etudiant/reclamations`, `GET /etudiant/reclamations?soumissionId=`) : après publication, dans le délai fixé par l'administrateur, une seule par question (DS-20) |
 | Enseignant : réclamations reçues (`/enseignant/reclamations`) | API (`GET /enseignant/reclamations`, `PUT …/{id}/accepter` avec la nouvelle note, `PUT …/{id}/rejeter` avec une réponse obligatoire) ; la notification RECLAMATION_DEPOSEE y mène |
 | Enseignant : intégrité des copies (`/enseignant/evaluations/:id/integrite`) | API (`GET …/integrite`, `GET …/similarites`, `GET /enseignant/soumissions/{id}/integrite`) : indice par copie, motifs datés et pesés, réponses identiques entre copies ; des indices à vérifier, jamais des preuves |

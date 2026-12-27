@@ -57,12 +57,12 @@ describe("profil branché sur l'API", () => {
     await screen.findByText("awa.diop@ept.sn")
 
     saisir("Mot de passe actuel", "ancienMotDePasse")
-    saisir("Nouveau mot de passe", "nouveauMotDePasse1")
-    saisir("Confirmation", "nouveauMotDePasse1")
+    saisir("Nouveau mot de passe", "nouveauMotDePasse")
+    saisir("Confirmation", "nouveauMotDePasse")
     fireEvent.click(screen.getByRole("button", { name: /Modifier le mot de passe/ }))
 
     expect(await screen.findByText("Mot de passe modifié")).toBeTruthy()
-    expect(changerMotDePasse).toHaveBeenCalledWith("ancienMotDePasse", "nouveauMotDePasse1")
+    expect(changerMotDePasse).toHaveBeenCalledWith("ancienMotDePasse", "nouveauMotDePasse")
     expect((screen.getByLabelText("Mot de passe actuel") as HTMLInputElement).value).toBe("")
   })
 
@@ -72,8 +72,8 @@ describe("profil branché sur l'API", () => {
     await screen.findByText("awa.diop@ept.sn")
 
     saisir("Mot de passe actuel", "faux")
-    saisir("Nouveau mot de passe", "nouveauMotDePasse1")
-    saisir("Confirmation", "nouveauMotDePasse1")
+    saisir("Nouveau mot de passe", "nouveauMotDePasse")
+    saisir("Confirmation", "nouveauMotDePasse")
     fireEvent.click(screen.getByRole("button", { name: /Modifier le mot de passe/ }))
 
     expect(await screen.findByText("Le mot de passe actuel est incorrect.")).toBeTruthy()
@@ -85,7 +85,7 @@ describe("profil branché sur l'API", () => {
     await screen.findByText("awa.diop@ept.sn")
 
     saisir("Mot de passe actuel", "ancienMotDePasse")
-    saisir("Nouveau mot de passe", "nouveauMotDePasse1")
+    saisir("Nouveau mot de passe", "nouveauMotDePasse")
     saisir("Confirmation", "autreChose")
     fireEvent.click(screen.getByRole("button", { name: /Modifier le mot de passe/ }))
     expect(await screen.findByText(/ne correspondent pas/)).toBeTruthy()
@@ -93,7 +93,7 @@ describe("profil branché sur l'API", () => {
     saisir("Nouveau mot de passe", "court")
     saisir("Confirmation", "court")
     fireEvent.click(screen.getByRole("button", { name: /Modifier le mot de passe/ }))
-    expect(await screen.findByText(/au moins 10 caractères/)).toBeTruthy()
+    expect(await screen.findByText(/au moins 8 caractères/)).toBeTruthy()
 
     expect(changerMotDePasse).not.toHaveBeenCalled()
   })
@@ -117,15 +117,15 @@ describe("mot de passe provisoire (profil)", () => {
     render(
       <AuthContext.Provider value={{
         user: { nom: "Diop", prenom: "Awa", email: "awa.diop@ept.sn", role: "ETUDIANT", motDePasseProvisoire: true },
-        isAuthenticated: true, chargement: false, login: vi.fn(), logout: vi.fn(), updateUser,
+        isAuthenticated: true, login: vi.fn(), logout: vi.fn(), updateUser,
       }}>
         <QueryClientProvider client={queryClient}><ProfilePage /></QueryClientProvider>
       </AuthContext.Provider>
     )
     expect(await screen.findByText(/Votre mot de passe est provisoire/)).toBeTruthy()
     saisir("Mot de passe actuel", "provisoire12")
-    saisir("Nouveau mot de passe", "unNouveauMotDePasse1")
-    saisir("Confirmation", "unNouveauMotDePasse1")
+    saisir("Nouveau mot de passe", "unNouveauMotDePasse")
+    saisir("Confirmation", "unNouveauMotDePasse")
     fireEvent.click(screen.getByRole("button", { name: /Modifier le mot de passe/ }))
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ motDePasseProvisoire: false }))
   })
