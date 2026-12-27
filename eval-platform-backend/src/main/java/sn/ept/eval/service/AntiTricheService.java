@@ -12,6 +12,7 @@ import sn.ept.eval.model.Etudiant;
 import sn.ept.eval.model.Soumission;
 import sn.ept.eval.model.enums.NiveauAlerte;
 import sn.ept.eval.model.enums.StatutSoumission;
+import sn.ept.eval.exception.SessionRemplaceeException;
 import sn.ept.eval.repository.AlerteAntiTricheRepository;
 import sn.ept.eval.repository.SoumissionRepository;
 
@@ -65,11 +66,18 @@ public class AntiTricheService {
      */
     /** @return le nombre de sorties enregistrées pour la copie (référence pour l'affichage côté étudiant) */
     public int enregistrerChangementOnglet(Long soumissionId, String userEmail) {
+        return enregistrerChangementOnglet(soumissionId, userEmail, null);
+    }
+
+    public int enregistrerChangementOnglet(Long soumissionId, String userEmail, String session) {
         Etudiant etudiant = soumissionAccesService.etudiantConnecte(userEmail);
         // Verrou pessimiste : des signalements simultanés ne doivent pas perdre d'incrément
         Soumission soumission = soumissionRepository.findByIdForUpdate(soumissionId)
                 .orElseThrow(() -> SoumissionAccesService.soumissionIntrouvable(soumissionId));
         soumissionAccesService.verifierProprietaire(soumission, etudiant);
+        if (soumission.getStatut() == StatutSoumission.EN_COURS) {
+            verifierSession(soumission, session);
+        }
 
         int actuel = soumission.getNbChangementsOnglet() != null ? soumission.getNbChangementsOnglet() : 0;
         if (soumission.getStatut() != StatutSoumission.EN_COURS) {
@@ -106,6 +114,10 @@ public class AntiTricheService {
      * @return true si une alerte a été levée
      */
     public boolean signaler(Long soumissionId, SignalementRequest signalement, String userEmail) {
+        return signaler(soumissionId, signalement, userEmail, null);
+    }
+
+    public boolean signaler(Long soumissionId, SignalementRequest signalement, String userEmail, String session) {
         TypeAlerte type;
         try {
             type = TypeAlerte.valueOf(signalement.type());
@@ -121,6 +133,7 @@ public class AntiTricheService {
         if (soumission.getStatut() != StatutSoumission.EN_COURS) {
             return false;
         }
+        verifierSession(soumission, session);
         long deja = alerteAntiTricheRepository.countBySoumissionIdAndType(soumission.getId(), type);
         if (type == TypeAlerte.ECRAN_ETENDU) {
             if (deja > 0) return false;
@@ -165,6 +178,14 @@ public class AntiTricheService {
         }
         lever(soumission, TypeAlerte.SESSION_MULTIPLE, NiveauAlerte.MODERE,
                 "Copie ouverte dans un autre onglet ou sur un autre appareil pendant l'épreuve.");
+    }
+
+    /** Même règle que la sauvegarde : une copie qui a une session n'accepte que cette session. */
+    private static void verifierSession(Soumission soumission, String session) {
+        if (soumission.getSessionPassation() != null && !soumission.getSessionPassation().equals(session)) {
+            throw new SessionRemplaceeException("Cette copie a été ouverte dans un autre onglet ou sur un autre appareil. "
+                    + "Rechargez la page pour continuer ici.");
+        }
     }
 
     private void lever(Soumission soumission, TypeAlerte type, NiveauAlerte niveau, String description) {

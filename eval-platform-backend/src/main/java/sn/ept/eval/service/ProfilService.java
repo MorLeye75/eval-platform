@@ -16,7 +16,6 @@ import sn.ept.eval.security.jwt.JwtUtils;
 import sn.ept.eval.security.services.TentativesConnexionService;
 import sn.ept.eval.security.services.UserDetailsImpl;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
@@ -28,9 +27,6 @@ import java.time.LocalDateTime;
 public class ProfilService {
 
     private static final Logger log = LoggerFactory.getLogger(ProfilService.class);
-
-    /** BCrypt ignore tout ce qui dépasse 72 octets (et Spring Security refuse un tel mot de passe). */
-    static final int OCTETS_MAX_BCRYPT = 72;
 
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
@@ -78,10 +74,7 @@ public class ProfilService {
         // Mot de passe actuel juste : l'essai n'est pas un échec, même si le nouveau est refusé ci-dessous
         tentativesConnexionService.reinitialiser(email, ip);
         String nouveau = demande.nouveauMotDePasse();
-        if (nouveau.getBytes(StandardCharsets.UTF_8).length > OCTETS_MAX_BCRYPT) {
-            throw new IllegalArgumentException("Le nouveau mot de passe est trop long (72 octets au plus ; "
-                    + "un caractère accentué en compte deux).");
-        }
+        PolitiqueMotDePasse.verifier(nouveau);
         if (nouveau.equals(demande.motDePasseActuel())) {
             throw new IllegalArgumentException("Le nouveau mot de passe doit être différent de l'actuel.");
         }

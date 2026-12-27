@@ -185,11 +185,14 @@ class SecuriteIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         Integer soumissionId = JsonPath.read(copie, "$.id");
+        String session = JsonPath.read(copie, "$.sessionPassation");
 
-        mockMvc.perform(post("/soumissions/" + soumissionId + "/changement-onglet").header("Authorization", bearer))
+        mockMvc.perform(post("/soumissions/" + soumissionId + "/changement-onglet").header("Authorization", bearer)
+                        .header("X-Session-Passation", session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nbChangementsOnglet").value(1));
-        mockMvc.perform(post("/soumissions/" + soumissionId + "/changement-onglet").header("Authorization", bearer))
+        mockMvc.perform(post("/soumissions/" + soumissionId + "/changement-onglet").header("Authorization", bearer)
+                        .header("X-Session-Passation", session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nbChangementsOnglet").value(2));
 

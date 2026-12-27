@@ -155,7 +155,7 @@ Diagramme : [`DS-14-connexion.puml`](diagrammes-sequence/DS-14-connexion.puml). 
   mécanisme que la réinitialisation par l'administrateur, DS-16) ; les jetons émis avant sont refusés, donc les
   autres appareils sont déconnectés. La session en cours continue avec le nouveau jeton renvoyé (200 `{token}`).
 - mot de passe oublié (20 novembre, cahier des charges 4.1) : `POST /auth/mot-de-passe-oublie` envoie un lien
-  `FRONTEND_URL/reset-password/<jeton>` valable 30 minutes, à usage unique (V15 : seule l'empreinte SHA-256 du jeton
+  `FRONTEND_URL/reset-password#<jeton>` valable 30 minutes, à usage unique (V15 : seule l'empreinte SHA-256 du jeton
   est stockée) ; même réponse 202 que le compte existe ou non, au plus 3 e-mails par compte en 15 minutes, une
   nouvelle demande invalide les liens précédents. `POST /auth/reinitialiser-mot-de-passe` change le mot de passe,
   coupe les sessions ouvertes et lève un mot de passe provisoire. Envoi SMTP si `SPRING_MAIL_HOST` est défini
@@ -262,10 +262,10 @@ Décisions prises en connaissance de cause (20 novembre), à reprendre dans le r
   compte désactivé par l'administrateur, déconnexion (jeton révoqué, V10), changement ou réinitialisation du mot
   de passe (jetons émis avant refusés, V13). Ce qu'apporte d'habitude un refresh token, pouvoir couper une
   session, est donc déjà acquis. Le seul gain restant serait un jeton volé utilisable 15 minutes au lieu de
-  24 heures, et il n'existerait qu'avec un refresh token en cookie HttpOnly : rangé dans le `localStorage` comme
-  le jeton actuel, il serait volé en même temps que lui. En contrepartie, le renouvellement automatique passerait
-  par l'intercepteur qui porte la sauvegarde et la remise des copies : un défaut à cet endroit ferait perdre des
-  réponses pendant une épreuve. Levier disponible sans code : raccourcir `JWT_EXPIRATION_MS`.
+  24 heures, et il n'existerait qu'avec un refresh token en cookie HttpOnly. En contrepartie, le renouvellement
+  automatique passerait par l'intercepteur qui porte la sauvegarde et la remise des copies : un défaut à cet
+  endroit ferait perdre des réponses pendant une épreuve. Levier disponible sans code : raccourcir
+  `JWT_EXPIRATION_MS`.
 - **Pénalité de temps des quiz** (§4.4, « pénalité temps optionnelle »). Non faite : l'exigence est optionnelle,
   et le temps est déjà imposé par le serveur question par question (V5, pas de retour en arrière, passage
   automatique à la fin du chrono). Elle aurait demandé d'enregistrer le temps de réponse de chaque question.
@@ -280,8 +280,9 @@ Décisions prises en connaissance de cause (20 novembre), à reprendre dans le r
   connexion (DS-16). Les utilisateurs cibles sont les étudiants, enseignants et administrateurs de l'EPT (§2.4) :
   une inscription ouverte laisserait n'importe qui se créer un compte, et rien ne relie un compte à une promotion
   sans l'administrateur.
-- **Jeton dans le `localStorage`** (§7.4, « flag HttpOnly envisagé »). Conservé : voir le refresh token ci-dessus.
-  Les risques sont limités par la revalidation à chaque requête et par l'effacement de la session à la
+- **Jeton dans le `localStorage`** (§7.4, « flag HttpOnly envisagé »). Remplacé : le navigateur reçoit le jeton
+  dans le cookie HttpOnly `eval_jeton`. Les clients d'API continuent d'envoyer `Authorization: Bearer`. Les
+  risques restants sont limités par la revalidation à chaque requête et par l'effacement de la session à la
   déconnexion et sur un poste partagé.
 - **QCM à choix multiples sans points partiels** (non précisé au §4.4). Seule la sélection exacte rapporte les
   points ; toute autre sélection compte comme fausse, avec la pénalité du barème négatif s'il est fixé (V16). Les

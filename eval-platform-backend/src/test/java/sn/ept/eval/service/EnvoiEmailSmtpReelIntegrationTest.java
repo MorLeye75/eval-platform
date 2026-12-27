@@ -72,7 +72,7 @@ class EnvoiEmailSmtpReelIntegrationTest {
 
         String id = JsonPath.read(messages, "$.messages[0].ID");
         String texte = JsonPath.read(lire("/api/v1/message/" + id), "$.Text");
-        assertThat(texte).contains("https://eval.ept.sn/reset-password/");
+        assertThat(texte).contains("https://eval.ept.sn/reset-password#");
     }
 
     private static String lire(String chemin) throws Exception {

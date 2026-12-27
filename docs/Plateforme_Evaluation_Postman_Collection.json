@@ -2,7 +2,7 @@
   "info": {
     "name": "Plateforme d'Évaluation EPT — API Collection",
     "_postman_id": "c1f7b889-8d54-4362-9e90-eval-ept-2026",
-    "description": "Collection des endpoints de la Plateforme d'Évaluation EPT (DIC1-GIT), avec authentification JWT automatique.\nDiagrammes de séquence couverts : DS-01 et DS-02 (passation et remise), DS-10 (liste et démarrage), DS-12 (épreuve de code corrigée par Judge0), DS-13 (résultats), DS-14 (connexion, /auth/me), et les ajouts des versions 2 : DS-20 (réclamations), DS-21 (session unique, signalements), indice d'intégrité, mesure de l'IA, paramètres modifiables.\nChaque login range son jeton : {{token}} (étudiant, utilisé par les dossiers 02 à 04), {{tokenEnseignant}}, {{tokenAdmin}}. La collection se joue d'un bout à l'autre sur une base neuve (profil h2-dev), comme en CI.",
+    "description": "Collection des endpoints de la Plateforme d'Évaluation EPT (DIC1-GIT), avec authentification JWT automatique.\nDiagrammes de séquence couverts : DS-01 et DS-02 (passation et remise), DS-10 (liste et démarrage), DS-12 (épreuve de code corrigée par Judge0), DS-13 (résultats), DS-14 (connexion, /auth/me), et les ajouts des versions 2 : DS-20 (réclamations), DS-21 (session unique, signalements), indice d'intégrité, mesure de l'IA, paramètres modifiables.\nChaque login range son jeton : {{token}} (étudiant, utilisé par les dossiers 02 à 04), {{tokenEnseignant}}, {{tokenAdmin}}. Le navigateur reçoit le même jeton dans un cookie HttpOnly (eval_jeton) ; cette collection continue d'envoyer Authorization: Bearer, comme les tests d'API. Une mutation authentifiée seulement par le cookie exige l'en-tête X-Requested-With: eval-platform. La connexion et la réinitialisation restent publiques même si ce cookie est déjà présent.\nLa collection se joue d'un bout à l'autre sur une base neuve (profil h2-dev), comme en CI.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -370,7 +370,7 @@
                 "mot-de-passe"
               ]
             },
-            "description": "Changement de son mot de passe : 200 si le mot de passe actuel est bon, avec un nouveau jeton (token) : les jetons émis avant le changement sont refusés (autres appareils déconnectés), la session en cours continue avec celui-ci. Nouveau : 8 caractères au moins, 72 octets au plus (BCrypt), différent de l'actuel. Les échecs comptent avec ceux de la connexion : 429 après 5 échecs en 15 min.",
+            "description": "Changement de son mot de passe : 200 si le mot de passe actuel est bon, avec un nouveau jeton (token) et un nouveau cookie HttpOnly : les jetons émis avant le changement sont refusés (autres appareils déconnectés), la session en cours continue avec celui-ci. Nouveau : 10 caractères au moins, une lettre et un chiffre, 72 octets au plus (BCrypt), différent de l'actuel. Les échecs comptent avec ceux de la connexion : 429 après 5 échecs en 15 min.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -420,7 +420,7 @@
                 "mot-de-passe-oublie"
               ]
             },
-            "description": "Route publique. Envoie un lien valable 30 minutes (usage unique) à l'adresse du compte : par SMTP si SPRING_MAIL_HOST est défini, sinon le lien est écrit dans les logs du backend (démonstration locale). Réponse 202 identique pour un compte inconnu ou désactivé ; au plus 3 e-mails par compte en 15 minutes. Adresse absente ou mal formée : 400.",
+            "description": "Route publique. Envoie un lien valable 30 minutes (usage unique) à l'adresse du compte : par SMTP si SPRING_MAIL_HOST est défini, sinon le lien est écrit dans les logs du backend (démonstration locale seulement ; hors développement le démarrage exige SMTP). Réponse 202 identique pour un compte inconnu ou désactivé ; au plus 3 e-mails par compte en 15 minutes, et au plus 30 demandes par adresse IP en 15 minutes (429 au-delà). Adresse absente ou mal formée : 400.",
             "auth": {
               "type": "noauth"
             }
@@ -464,7 +464,7 @@
                 "reinitialiser-mot-de-passe"
               ]
             },
-            "description": "Route publique. Choisit un nouveau mot de passe avec le jeton du lien reçu (FRONTEND_URL/reset-password/<jeton>) : 204. Les sessions ouvertes du compte sont coupées et un mot de passe provisoire est levé. Lien inconnu, expiré, déjà utilisé ou remplacé par une demande plus récente : 400 avec le code JETON_INVALIDE.",
+            "description": "Route publique. Choisit un nouveau mot de passe avec le jeton du lien reçu (FRONTEND_URL/reset-password#<jeton>) : 204. Le mot de passe doit avoir 10 caractères au moins, une lettre et un chiffre. Les sessions ouvertes du compte sont coupées et un mot de passe provisoire est levé. Lien inconnu, expiré, déjà utilisé ou remplacé par une demande plus récente : 400 avec le code JETON_INVALIDE.",
             "auth": {
               "type": "noauth"
             }
@@ -718,6 +718,13 @@
               ]
             },
             "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Passation",
+                "value": "{{sessionPassation}}",
+                "description": "Session de passation reçue au démarrage : sans elle, une copie qui a une session refuse le signalement (409 SESSION_REMPLACEE)"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/soumissions/{{soumissionId}}/changement-onglet",
               "host": [
@@ -728,7 +735,8 @@
                 "{{soumissionId}}",
                 "changement-onglet"
               ]
-            }
+            },
+            "description": "Compte une sortie d'onglet ou de plein écran. Exige X-Session-Passation dès que la copie a une session, comme les sauvegardes et les signalements."
           }
         },
         {

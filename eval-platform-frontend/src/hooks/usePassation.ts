@@ -257,6 +257,10 @@ export function usePassation<T>({
     }
   }
 
+  const siSessionRemplacee = (err: unknown) => {
+    if (estSessionRemplacee(err)) setSessionRemplacee(true)
+  }
+
   // Anti-triche : compteur repris du serveur, chaque nouvelle sortie lui est signalée (il fait foi)
   const { changementsOnglet, setChangementsOnglet } = useAntiCheat({
     initialCount: copie?.nbChangementsOnglet ?? 0,
@@ -264,11 +268,9 @@ export function usePassation<T>({
     enabled: pret && enCours && !soumissionEnCours && !sessionRemplacee,
     onTabSwitch: () => {
       if (!copie) return
-      signalerChangementOnglet(copie.id)
+      signalerChangementOnglet(copie.id, session)
         .then(setChangementsOnglet)
-        .catch(() => {
-          // réseau absent : la sortie reste affichée localement, le serveur ne l'aura pas comptée
-        })
+        .catch(siSessionRemplacee)
     },
   })
 
@@ -281,16 +283,16 @@ export function usePassation<T>({
     // Sortie du plein écran : comptée comme un changement d'onglet (même compteur, mêmes seuils d'alerte)
     onSortiePleinEcran: () => {
       if (!copie) return
-      signalerChangementOnglet(copie.id).then(setChangementsOnglet).catch(() => {})
+      signalerChangementOnglet(copie.id, session).then(setChangementsOnglet).catch(siSessionRemplacee)
     },
     onCollageExterne: (longueur, questionId) => {
-      if (copie) signalerCollage(copie.id, longueur, questionId).catch(() => {})
+      if (copie) signalerCollage(copie.id, longueur, questionId, session).catch(siSessionRemplacee)
     },
     onEcranEtendu: () => {
-      if (copie) signalerEcranEtendu(copie.id).catch(() => {})
+      if (copie) signalerEcranEtendu(copie.id, session).catch(siSessionRemplacee)
     },
     onPleinEcranImpossible: () => {
-      if (copie) signalerPleinEcranImpossible(copie.id).catch(() => {})
+      if (copie) signalerPleinEcranImpossible(copie.id, session).catch(siSessionRemplacee)
     },
   })
 

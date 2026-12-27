@@ -16,9 +16,14 @@ class ControleConfigurationObligatoireTest {
     private final ControleConfigurationObligatoire controle = new ControleConfigurationObligatoire();
 
     private StandardEnvironment environnement(String motDePasse) {
+        return environnement(motDePasse, "smtp.example");
+    }
+
+    private StandardEnvironment environnement(String motDePasse, String smtp) {
         StandardEnvironment env = new StandardEnvironment();
         env.getPropertySources().addFirst(new MapPropertySource("test",
-                Map.of(ControleConfigurationObligatoire.PROPRIETE_MOT_DE_PASSE, motDePasse)));
+                Map.of(ControleConfigurationObligatoire.PROPRIETE_MOT_DE_PASSE, motDePasse,
+                        "spring.mail.host", smtp)));
         return env;
     }
 
@@ -45,7 +50,46 @@ class ControleConfigurationObligatoireTest {
     @Test
     @DisplayName("Sans propriété de mot de passe du tout, rien n'est imposé")
     void proprieteAbsente_Accepte() {
-        assertThatCode(() -> controle.postProcessEnvironment(new StandardEnvironment(), new SpringApplication()))
+        StandardEnvironment env = new StandardEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("smtp", Map.of("spring.mail.host", "smtp.example")));
+        assertThatCode(() -> controle.postProcessEnvironment(env, new SpringApplication()))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("Hors développement, l'absence de SMTP empêche le démarrage")
+    void smtpAbsent_Refuse() {
+        StandardEnvironment env = new StandardEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("test",
+                Map.of(ControleConfigurationObligatoire.PROPRIETE_MOT_DE_PASSE, "secret")));
+
+        assertThatThrownBy(() -> controle.postProcessEnvironment(env, new SpringApplication()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SMTP");
+    }
+
+    @Test
+    @DisplayName("Le profil de développement refuse une origine CORS publique")
+    void profilDev_CorsPublic_Refuse() {
+        StandardEnvironment env = environnement("secret");
+        env.setActiveProfiles("dev");
+        env.getPropertySources().addFirst(new MapPropertySource("cors",
+                Map.of("cors.allowed-origins", "https://eval.ept.sn")));
+
+        assertThatThrownBy(() -> controle.postProcessEnvironment(env, new SpringApplication()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("développement");
+    }
+
+    @Test
+    @DisplayName("Le profil de test n'exige pas SMTP")
+    void profilTest_SansSmtp_Accepte() {
+        StandardEnvironment env = new StandardEnvironment();
+        env.setActiveProfiles("test");
+        env.getPropertySources().addFirst(new MapPropertySource("test",
+                Map.of(ControleConfigurationObligatoire.PROPRIETE_MOT_DE_PASSE, "secret")));
+
+        assertThatCode(() -> controle.postProcessEnvironment(env, new SpringApplication()))
                 .doesNotThrowAnyException();
     }
 }

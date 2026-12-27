@@ -79,13 +79,20 @@ Deux évaluations ouvertes sont également créées : un QCM « Structures de do
 | `LLM_MODEL` | non | `openai/gpt-oss-120b` | nom du modèle chez le fournisseur |
 | `LLM_DELAI_SECONDES` | non | `20` | délai maximal d'un appel ; au-delà, la réponse reste à noter à la main |
 | `LLM_EFFORT_RAISONNEMENT` | non | `low` | propre aux modèles à raisonnement (gpt-oss) : `low`, `medium`, `high` ; **vide pour les autres modèles** |
-| `FRONTEND_URL` | **oui**, pour le mot de passe oublié | `http://localhost:5173` | adresse du front dans le lien envoyé par e-mail (`FRONTEND_URL/reset-password/<jeton>`) |
-| `SPRING_MAIL_HOST` | **oui** en production | aucun | serveur SMTP ; avec `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` et `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`. Sans lui, les liens de réinitialisation sont écrits dans les logs (démonstration locale seulement : ils donnent accès au compte) |
+| `FRONTEND_URL` | **oui**, pour le mot de passe oublié | `http://localhost:5173` | adresse du front dans le lien envoyé par e-mail (`FRONTEND_URL/reset-password#<jeton>` : le jeton est dans le fragment, pas dans le chemin) |
+| `SPRING_MAIL_HOST` | **oui** hors `dev`, `h2-dev` et `test` | aucun | serveur SMTP ; avec `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` et `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true`. Sans lui, hors développement, le démarrage est refusé : les liens de réinitialisation iraient dans les logs et donneraient accès aux comptes |
+| `ADMIN_EMAIL` | **oui** au premier démarrage hors développement, s'il n'y a aucun administrateur actif | aucun | e-mail du premier administrateur |
+| `ADMIN_MOT_DE_PASSE` | **oui** dans le même cas | aucun | mot de passe provisoire du premier administrateur (10 caractères au moins, une lettre et un chiffre) ; à changer à la première connexion. Les variables peuvent ensuite être retirées |
+| `ADMIN_NOM` / `ADMIN_PRENOM` | non | `Administrateur` / `EPT` | identité du premier administrateur |
+| `SERVER_ADDRESS` | conseillé derrière nginx | toutes les interfaces | `127.0.0.1` pour que le backend n'écoute que la machine locale |
 | `MAIL_EXPEDITEUR` | non | `no-reply@ept.sn` | adresse d'expédition des e-mails |
 | `SMTP_NOM_EHLO` | conseillé en production | `localhost` | nom annoncé au serveur SMTP (EHLO), en général le nom public du serveur (ex. `eval.ept.sn`) ; sans lui, Java annonçait parfois une adresse IP nue, que les serveurs stricts refusent |
 | `FORWARD_HEADERS_STRATEGY` | derrière un proxy | `none` | `native` derrière un reverse proxy (nginx, traefik…) pour lire l'IP réelle du client dans `X-Forwarded-For` ; laisser `none` sans proxy (sinon un client pourrait inventer son IP) |
 
 Sans `JWT_SECRET` ni `DB_PASSWORD`, l'application refuse de démarrer hors profil `dev` : c'est voulu.
+Hors `dev`, `h2-dev` et `test`, `SPRING_MAIL_HOST` est aussi obligatoire.
+Les profils `dev` et `h2-dev` refusent de démarrer si `FRONTEND_URL` ou une origine CORS n'est pas locale
+(`localhost`, `127.0.0.1`, `::1`) : ces profils ouvrent des comptes connus, la console H2 et Swagger.
 Stratégie de mise en production (architecture, choix, étapes, sécurité, sauvegardes, risques) :
 [`docs/strategie-deploiement.md`](../docs/strategie-deploiement.md).
 L'absence de `DB_PASSWORD` est détectée avant toute connexion à la base (`ControleConfigurationObligatoire`) :
@@ -107,6 +114,7 @@ ni de secret par défaut) : l'application démarre sans profil et exige ces vari
 | `securite.login.max-echecs` | `5` | échecs de connexion avant blocage d'un couple (email, IP) ; V2 : valeur par défaut, modifiable ensuite par l'administrateur (comme la fenêtre et la durée du blocage) |
 | `securite.login.max-compteurs` | `10000` | couples (email, IP) gardés en mémoire ; au-delà, les plus anciens sont évincés. Pas de blocage par IP seule : derrière le NAT d'un campus, il bloquerait tous les étudiants |
 | `securite.login.fenetre-minutes` | `15` | fenêtre de comptage des échecs |
+| `securite.reinitialisation.max-par-ip` | `30` | demandes de lien de réinitialisation par adresse IP en 15 minutes ; le plafond par compte (3) reste en place |
 | `securite.login.duree-blocage-minutes` | `15` | durée du blocage |
 
 ## Base de données et migrations
@@ -152,18 +160,22 @@ Si le schéma et les entités divergent, l'application ne démarre pas et Hibern
 
 ## API
 
-Toutes les routes sont préfixées par `/api`. Les routes autres que le login exigent l'en-tête
-`Authorization: Bearer <jeton>` obtenu via `POST /api/auth/login`.
+Toutes les routes sont préfixées par `/api`. Les routes autres que le login, la demande de lien et la
+réinitialisation exigent une session : le navigateur l'envoie dans le cookie HttpOnly `eval_jeton` (posé à la
+connexion, `SameSite=Lax`), les clients d'API (collection Postman, tests) dans l'en-tête
+`Authorization: Bearer <jeton>` obtenu via `POST /api/auth/login`. Une mutation authentifiée par le cookie
+exige aussi `X-Requested-With: eval-platform` (403 `ORIGINE_REFUSEE` sinon). La connexion, la demande de lien
+et la réinitialisation restent publiques même si un cookie de session est déjà présent.
 
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
-| POST | `/auth/login` | public | authentification, renvoie le jeton JWT |
+| POST | `/auth/login` | public | authentification, renvoie le jeton JWT et pose le cookie HttpOnly `eval_jeton` |
 | GET | `/auth/me` | connecté | profil de l'utilisateur connecté |
-| POST | `/auth/logout` | connecté | révoque le jeton de cette session (V10, DS-14) |
-| POST | `/auth/mot-de-passe-oublie` | public | envoie un lien de réinitialisation valable 30 min (V15) ; 202 que le compte existe ou non, au plus 3 e-mails par compte en 15 min |
-| POST | `/auth/reinitialiser-mot-de-passe` | public | nouveau mot de passe depuis le lien (usage unique) ; coupe les sessions ouvertes ; 400 `JETON_INVALIDE` si le lien est inconnu, expiré ou remplacé |
+| POST | `/auth/logout` | connecté | révoque le jeton de cette session et efface le cookie (V10, DS-14) |
+| POST | `/auth/mot-de-passe-oublie` | public | envoie un lien de réinitialisation valable 30 min (V15) ; 202 que le compte existe ou non, au plus 3 e-mails par compte et 30 demandes par IP en 15 min |
+| POST | `/auth/reinitialiser-mot-de-passe` | public | nouveau mot de passe depuis le lien (usage unique ; 10 caractères, une lettre et un chiffre) ; coupe les sessions ouvertes ; 400 `JETON_INVALIDE` si le lien est inconnu, expiré ou remplacé |
 | GET | `/profil` | connecté | identité en lecture seule (gérée par l'administrateur) |
-| PUT | `/profil/mot-de-passe` | connecté | change son mot de passe (actuel exigé, échecs comptés avec la connexion) ; coupe les autres sessions et renvoie le nouveau jeton de celle-ci (`{token}`) |
+| PUT | `/profil/mot-de-passe` | connecté | change son mot de passe (actuel exigé, 10 caractères, une lettre et un chiffre, échecs comptés avec la connexion) ; coupe les autres sessions, renvoie le nouveau jeton (`{token}`) et pose le nouveau cookie |
 | GET | `/notifications` | connecté | ses notifications, les plus récentes d'abord (DS-15) |
 | GET | `/notifications/non-lues/nombre` | connecté | nombre de non lues (compteur de la barre latérale) |
 | PUT | `/notifications/{id}/lire` | connecté | marque une notification comme lue |
@@ -223,11 +235,11 @@ Toutes les routes sont préfixées par `/api`. Les routes autres que le login ex
 | GET | `/enseignant/evaluations/{id}/export/detail-csv` | enseignant | CSV du détail par question : une ligne par étudiant et par question (DS-09) |
 | GET | `/enseignant/evaluations/{id}/export/csv` | enseignant (propriétaire) | résultats en CSV (UTF-8 BOM, « ; »), une ligne par étudiant attendu, absents compris (DS-09) |
 | GET | `/enseignant/supervision/{id}` | enseignant (propriétaire) | avancement en lecture seule d'une évaluation ouverte : état de chaque étudiant, réponses données, alertes anti-triche ; à relire toutes les 15 s (DS-17) |
-| POST | `/soumissions/evaluations/{id}/demarrer` | étudiant | démarre ou reprend une épreuve (copie expirée clôturée, copie remise sans questions) ; V2 : renvoie `sessionPassation`, à joindre en en-tête `X-Session-Passation` aux sauvegardes, à la remise et au quiz (une autre session, ou l'en-tête absent, reçoit 409 `SESSION_REMPLACEE`) ; la session n'est renvoyée que par ce démarrage |
+| POST | `/soumissions/evaluations/{id}/demarrer` | étudiant | démarre ou reprend une épreuve (copie expirée clôturée, copie remise sans questions) ; V2 : renvoie `sessionPassation`, à joindre en en-tête `X-Session-Passation` aux sauvegardes, à la remise, au quiz, aux changements d'onglet et aux signalements (une autre session, ou l'en-tête absent, reçoit 409 `SESSION_REMPLACEE`) ; la session n'est renvoyée que par ce démarrage |
 | PUT | `/soumissions/{id}/sauvegarder` | étudiant | sauvegarde automatique des réponses (toutes les 30 s) ; corps `{ reponses, versionAttendue }` |
 | POST | `/soumissions/{id}/soumettre` | étudiant | soumission finale et correction asynchrone |
-| POST | `/soumissions/{id}/changement-onglet` | étudiant | signalement anti-triche (changement d'onglet ou sortie du plein écran) |
-| POST | `/soumissions/{id}/signalements` | étudiant | V2 : `{ type: COLLAGE_EXTERNE, longueur, questionId }` ou `{ type: ECRAN_ETENDU }` ou `{ type: PLEIN_ECRAN_IMPOSSIBLE }` (plein écran exigé mais impossible sur l'appareil : l'étudiant compose sans) ; jamais le texte collé |
+| POST | `/soumissions/{id}/changement-onglet` | étudiant | signalement anti-triche (changement d'onglet ou sortie du plein écran) ; exige `X-Session-Passation` si la copie a une session |
+| POST | `/soumissions/{id}/signalements` | étudiant | V2 : `{ type: COLLAGE_EXTERNE, longueur, questionId }` ou `{ type: ECRAN_ETENDU }` ou `{ type: PLEIN_ECRAN_IMPOSSIBLE }` (plein écran exigé mais impossible sur l'appareil : l'étudiant compose sans) ; jamais le texte collé ; exige `X-Session-Passation` si la copie a une session |
 | GET | `/soumissions/{id}` | étudiant (sa copie), enseignant (ses évaluations), admin | détail d'une copie ; pendant la composition, l'étudiant ne reçoit les énoncés que depuis sa session active (`X-Session-Passation`) |
 
 ### Erreurs
@@ -361,7 +373,7 @@ sn.ept.eval
 ├── repository/   Accès aux données (Spring Data JPA)
 ├── model/        Entités JPA alignées sur le diagramme de classes UML
 ├── dto/          Objets échangés avec le frontend
-├── security/     JWT, Spring Security, limitation des tentatives de connexion
+├── security/     JWT, cookie HttpOnly, Spring Security, limitation des tentatives de connexion
 ├── exception/    Exceptions métier et gestionnaire RFC 7807
 └── config/       Configuration (async, horloge, audit JPA, OpenAPI, données de démo)
 ```
